@@ -1,6 +1,6 @@
 #!/usr/bin/with-contenv bashio
 
-bashio::log.info "Starting Lotto 45 Add-on v2.14.0 (Multi-Account)..."
+bashio::log.info "Starting Lotto 45 Add-on v2.15.0 (Multi-Account)..."
 
 # Build accounts JSON (최대 4계정). 비밀번호에 " \ 등 특수문자가 있어도 깨지지 않도록
 # 문자열을 이어 붙이지 않고 jq 로 options.json 에서 직접 만든다.
@@ -63,4 +63,6 @@ bashio::log.info "  MQTT: ${MQTT_URL} (${MQTT_SOURCE}, user: $([ -n "${MQTT_USER
 # Run Python application
 bashio::log.info "Starting application..."
 cd /app
-python3 -u /app/main.py
+# exec: 애드온을 멈추거나 HA 를 재시작할 때 보내는 종료 신호(SIGTERM)가 파이썬에 바로 전달돼
+# 마지막 센서 값 저장 등 정리 작업을 마치고 끝난다(예전에는 신호가 전달되지 않아 10초 뒤 강제 종료됐다).
+exec python3 -u /app/main.py

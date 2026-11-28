@@ -1,6 +1,6 @@
 # -*- coding: utf-8 -*-
 """
-Lotto 45 Add-on Main Application v2.14.0
+Lotto 45 Add-on Main Application v2.15.0
 Home Assistant Add-on for DH Lottery 6/45
 v2.0.8 - Session keep-alive fix + retry path overhaul (full session reset on any error)
 """
@@ -118,7 +118,7 @@ class AccountData:
         # 대시보드에서 실행한 마지막 구매 작업 상태
         self.last_action: Optional[dict] = None
 
-APP_VERSION = "2.14.0"
+APP_VERSION = "2.15.0"
 FIXED_UPDATE_INTERVAL = 3600  # 센서 갱신 주기(초). v2.6.2 부터 설정 옵션 제거
 
 # Configuration variables
@@ -353,6 +353,11 @@ def on_button_command(client_mqtt, userdata, message):
     try:
         topic = message.topic
         payload = message.payload.decode()
+
+        if topic == HA_STATUS_TOPIC:
+            if payload.strip().lower() == "online":
+                _mqtt_ha_online()
+            return
 
         logger.info(f"[MQTT] Received: topic={topic}, payload={payload}")
 
@@ -938,20 +943,8 @@ async def init_account(account: AccountData) -> bool:
 
     try:
         logger.info(f"[INIT][{username}] Initializing...")
-        account.client = DhLotteryClient(account.username, account.password)
-        _attach_login_guard(account)
-        # 로그인보다 먼저 준비한다: 시작할 때 사이트 점검 등으로 로그인이 실패해도
-        # 다음 주기에 다시 로그인해 이어서 동작하도록(예전에는 재시작 전까지 멈춰 있었다).
-        if config["enable_lotto645"]:
-            account.lotto_645 = DhLotto645(account.client)
-            account.analyzer = DhLottoAnalyzer(account.client)
-        if config.get("enable_pension720", True):
-            account.pension = DhPensionBrowser(
-                account.username,
-                account.password,
-                executable_path=os.getenv("CHROMIUM_PATH") or None,
-                round_provider=_pension_latest_round,
-            )
+        if account.client is None:
+            _prepare_account(account)
         await account.client.async_login()
 
         logger.info(f"[INIT][{username}] Success")
@@ -961,8 +954,29 @@ async def init_account(account: AccountData) -> bool:
         return False
 
 
+def _prepare_account(account: AccountData) -> None:
+    """네트워크 없이 계정 객체를 준비한다. 로그인보다 먼저 해 두면 로그인이 실패해도(사이트 점검 등)
+    다음 주기에 다시 로그인해 이어서 동작하고, MQTT 버튼·대시보드도 바로 계정을 알 수 있다."""
+    account.client = DhLotteryClient(account.username, account.password)
+    _attach_login_guard(account)
+    if config["enable_lotto645"]:
+        account.lotto_645 = DhLotto645(account.client)
+        account.analyzer = DhLottoAnalyzer(account.client)
+    if config.get("enable_pension720", True):
+        account.pension = DhPensionBrowser(
+            account.username,
+            account.password,
+            executable_path=os.getenv("CHROMIUM_PATH") or None,
+            round_provider=_pension_latest_round,
+        )
+
+
 async def init_clients():
-    """Initialize all clients"""
+    """Initialize all clients.
+
+    순서: 계정 준비(네트워크 없음) → 지난 센서 값 복원 → MQTT 연결 → 계정 로그인.
+    로그인이 느리거나 실패해도(사이트 점검) HA 센서·버튼과 대시보드는 지난 값으로 먼저 살아난다.
+    """
     global mqtt_client
 
     load_accounts_from_env()
@@ -991,11 +1005,12 @@ async def init_clients():
 
         account = AccountData(username, password, enabled)
         accounts[username] = account
+        if enabled:
+            try:
+                _prepare_account(account)
+            except Exception as e:  # noqa: BLE001
+                logger.error(f"[INIT][{username}] 준비 실패: {e}", exc_info=True)
 
-        if await init_account(account):
-            success_count += 1
-
-    logger.info(f"Initialized {success_count}/{len(accounts)} account(s)")
     try:
         restored = _load_sensor_cache()
         if restored:
@@ -1018,7 +1033,8 @@ async def init_clients():
         # 연결·재연결될 때마다 버튼 등록·명령 구독·센서 재발행(_mqtt_on_ready). 처음에 브로커가 아직
         # 안 떠 있어도(HA 재부팅) 백그라운드 재시도로 연결되면 그때 자동으로 설정된다.
         mqtt_client.on_ready = _mqtt_ready_from_thread
-        if mqtt_client.connect(wait=10):
+        # 연결 대기는 별도 스레드에서: 기다리는 동안에도 대시보드가 멈추지 않게
+        if await asyncio.to_thread(mqtt_client.connect, 10):
             logger.info("MQTT connected")
         else:
             logger.warning(
@@ -1026,6 +1042,10 @@ async def init_clients():
                 "Mosquitto broker 애드온이 실행 중인지, MQTT 통합이 추가돼 있는지 확인하세요."
             )
 
+    for account in list(accounts.values()):
+        if await init_account(account):
+            success_count += 1
+    logger.info(f"Initialized {success_count}/{len(accounts)} account(s)")
     return success_count > 0
 
 
@@ -1109,6 +1129,26 @@ def _mqtt_ready_from_thread() -> None:
         asyncio.run_coroutine_threadsafe(_mqtt_on_ready(), event_loop)
 
 
+HA_STATUS_TOPIC = "homeassistant/status"
+
+
+def _mqtt_ha_online() -> None:
+    """HA 가 재시작해 MQTT 에 다시 붙었다(birth 메시지 'online'). 잠시 뒤 센서·버튼을 다시 알린다.
+
+    보통은 브로커에 남겨 둔(retain) 값으로 충분하지만, 브로커가 값을 잃은 경우에도 엔티티가 비지 않게 한다.
+    여러 애드온이 한꺼번에 몰리지 않도록 3~10초 무작위로 기다린다(HA 권장 방식). paho 스레드에서 불린다.
+    """
+    if not (event_loop and event_loop.is_running()):
+        return
+
+    async def later():
+        await asyncio.sleep(random.uniform(3.0, 10.0))
+        logger.info("[MQTT] Home Assistant 가 다시 시작됨 — 센서·버튼을 다시 알립니다")
+        await _mqtt_on_ready()
+
+    asyncio.run_coroutine_threadsafe(later(), event_loop)
+
+
 _mqtt_ready_lock = asyncio.Lock()
 
 
@@ -1118,10 +1158,12 @@ async def _mqtt_on_ready() -> None:
         return
     async with _mqtt_ready_lock:
         mqtt_client.client.on_message = on_button_command
+        mqtt_client.subscribe(HA_STATUS_TOPIC)
         for account in accounts.values():
             if not account.enabled:
                 continue
-            if config["enable_lotto645"] and account.client and account.client.logged_in:
+            # 로그인 전이어도 등록한다(누르면 구매 경로가 로그인). 시작할 때 로그인이 늦어도 버튼이 사라지지 않게.
+            if config["enable_lotto645"] and account.client:
                 await register_buttons_for_account(account)
             button_ids = ["buy_auto_1", "buy_auto_5", "buy_manual", "generate_random"]
             text_ids = ["manual_numbers"]
@@ -1160,6 +1202,46 @@ async def cleanup_clients():
                 pass
 
 
+_startup_done = False
+_app_tasks: list = []
+
+
+async def _startup() -> None:
+    """계정 준비·MQTT·로그인을 마친 뒤 계정별 주기 작업을 시작한다."""
+    global _startup_done
+    try:
+        await init_clients()
+    except asyncio.CancelledError:
+        raise
+    except Exception as e:  # noqa: BLE001
+        logger.error(f"[INIT] 시작 처리 오류: {e}", exc_info=True)
+    for account in accounts.values():
+        if account.enabled and account.client:
+            task = asyncio.create_task(background_tasks_for_account(account))
+            account.update_task = task
+            _app_tasks.append(task)
+    _startup_done = True
+    logger.info("Started")
+
+
+def _restore_runtime_state() -> None:
+    """재시작 전에 남겨 둔 실행 상태를 되살린다: 원장에 아직 안 잡힌 방금 구매(예산 가드),
+    가계부로 보내기 전이던 기록."""
+    global _pending_spend
+    st = _state()
+    ps = st.get("pending_spend")
+    if isinstance(ps, list):
+        _pending_spend = IN.prune_pending(ps, time.time())
+    hq = st.get("household_queue")
+    if isinstance(hq, list) and hq:
+        _household_queue.extend(x for x in hq if isinstance(x, dict))
+        _schedule_household_flush()
+        logger.info(f"[HOUSEHOLD] 재시작 전 보내지 못한 가계부 기록 {len(hq)}건을 이어서 보냅니다")
+    box = st.get("outbox")
+    if isinstance(box, list) and box:
+        logger.info(f"[NOTIFY] 재시작 전 보내지 못한 HA 알림·이벤트 {len(box)}건 — HA 가 응답하면 보냅니다")
+
+
 @asynccontextmanager
 async def lifespan(app: FastAPI):
     """Lifecycle"""
@@ -1168,17 +1250,16 @@ async def lifespan(app: FastAPI):
     logger.info(f"Starting v{APP_VERSION} Multi-Account...")
 
     event_loop = asyncio.get_running_loop()
-    await init_clients()
-
-    tasks = []
-    for account in accounts.values():
-        if account.enabled:
-            task = asyncio.create_task(background_tasks_for_account(account))
-            account.update_task = task
-            tasks.append(task)
-
-    tasks.append(asyncio.create_task(auto_buy_loop()))
-    logger.info("Started")
+    try:
+        _restore_runtime_state()
+    except Exception as e:  # noqa: BLE001
+        logger.warning(f"[STATE] 지난 실행 상태 복원 실패(무시): {e}")
+    # 웹(대시보드·watchdog /health)을 먼저 띄우고 계정 로그인은 뒤에서 한다. 동행복권이 느리거나 점검 중이어도
+    # HA 가 애드온을 '응답 없음'으로 보고 다시 시작하는 일(→ 재시작마다 로그인 반복)이 없게 한다.
+    _app_tasks.clear()
+    _app_tasks.append(asyncio.create_task(_startup()))
+    _app_tasks.append(asyncio.create_task(auto_buy_loop()))
+    logger.info("웹 화면 준비 완료 — 계정 로그인은 뒤에서 진행합니다")
 
     yield
 
@@ -1187,10 +1268,12 @@ async def lifespan(app: FastAPI):
         _save_sensor_cache()
     except Exception as e:  # noqa: BLE001
         logger.debug(f"[CACHE] 종료 시 저장 실패: {e}")
+    tasks = list(_app_tasks)
     for task in tasks:
         task.cancel()
     await asyncio.gather(*tasks, return_exceptions=True)
     await cleanup_clients()
+    logger.info("종료 정리 완료")
 
 
 app = FastAPI(title="Lotto 45 Multi", version=APP_VERSION, lifespan=lifespan)
@@ -2377,6 +2460,7 @@ async def api_dashboard(request: Request):
     return JSONResponse(
         {
             "version": APP_VERSION,
+            "starting": not _startup_done,
             "lotto_enabled": bool(config["enable_lotto645"]),
             "pension_enabled": bool(config.get("enable_pension720", True)),
             "purchase_available": is_purchase_available_now(),
@@ -2401,25 +2485,12 @@ def _prefs_path() -> str:
 
 
 def _load_prefs() -> dict:
-    import json as _json
-    try:
-        with open(_prefs_path(), encoding="utf-8") as f:
-            return normalize_prefs(_json.load(f))
-    except FileNotFoundError:
-        return normalize_prefs({})
-    except Exception as e:  # noqa: BLE001
-        logger.warning(f"[DASH] 설정 파일을 읽지 못해 기본값 사용: {e}")
-        return normalize_prefs({})
+    return normalize_prefs(_read_json(PREFS_FILE, {}))
 
 
 def _save_prefs(prefs: dict) -> None:
-    """원자적 저장(임시파일 → replace)으로 쓰기 도중 꺼져도 파일이 깨지지 않게 한다."""
-    import json as _json
-    os.makedirs(DATA_DIR, exist_ok=True)
-    tmp = _prefs_path() + ".tmp"
-    with open(tmp, "w", encoding="utf-8") as f:
-        _json.dump(prefs, f, ensure_ascii=False)
-    os.replace(tmp, _prefs_path())
+    """원자적 저장(fsync·백업 포함)으로 쓰기 도중 꺼져도 파일이 깨지지 않게 한다."""
+    _write_json(PREFS_FILE, prefs)
 
 
 @app.get("/api/prefs")
@@ -2840,26 +2911,66 @@ def _data_path(name: str) -> str:
     return os.path.join(DATA_DIR, name)
 
 
+# 백업(.bak)을 남겨 두는 파일: 다시 만들 수 없는 구매 원장·설정·상태
+_BACKUP_FILES = {FT.LEDGER_FILE, FT.SETTINGS_FILE, FT.STATE_FILE, "dashboard_prefs.json"}
+
+
 def _read_json(name: str, default):
+    """JSON 파일 읽기. 정전 등으로 파일이 깨졌으면 손상본을 .corrupt 로 남기고 마지막 백업(.bak)으로 복구한다."""
     import json as _json
+    import shutil as _shutil
+    path = _data_path(name)
     try:
-        with open(_data_path(name), encoding="utf-8") as f:
+        with open(path, encoding="utf-8") as f:
             return _json.load(f)
     except FileNotFoundError:
         return default
     except Exception as e:  # noqa: BLE001
-        logger.warning(f"[FEAT] {name} 읽기 실패(기본값 사용): {e}")
+        logger.error(f"[DATA] {name} 파일이 손상돼 읽지 못했습니다({str(e)[:80]}). 백업에서 복구합니다.")
+    try:
+        os.replace(path, path + ".corrupt")  # 덮어쓰지 않도록 따로 보관(직접 살펴볼 수 있게)
+    except OSError:
+        pass
+    try:
+        with open(path + ".bak", encoding="utf-8") as f:
+            data = _json.load(f)
+        _shutil.copyfile(path + ".bak", path)
+        logger.warning(f"[DATA] {name} 를 마지막 백업에서 복구했습니다(손상본: {name}.corrupt)")
+        return data
+    except Exception:  # noqa: BLE001
+        logger.error(f"[DATA] {name} 백업도 없어 기본값으로 시작합니다(손상본: {name}.corrupt)")
         return default
 
 
 def _write_json(name: str, obj) -> None:
-    """원자적 저장(임시파일 → replace)."""
+    """원자적 저장: 임시파일에 쓰고 디스크에 확실히 기록(fsync)한 뒤 바꿔 넣는다.
+
+    쓰는 도중 전원이 나가거나 HA 가 재시작돼도 '예전 파일' 또는 '새 파일' 중 하나만 남는다.
+    중요한 파일은 바꾸기 전 내용을 .bak 으로 남겨 손상 시 복구에 쓴다.
+    """
     import json as _json
+    import shutil as _shutil
     os.makedirs(DATA_DIR, exist_ok=True)
-    tmp = _data_path(name) + ".tmp"
+    path = _data_path(name)
+    tmp = path + ".tmp"
     with open(tmp, "w", encoding="utf-8") as f:
         _json.dump(obj, f, ensure_ascii=False)
-    os.replace(tmp, _data_path(name))
+        f.flush()
+        os.fsync(f.fileno())
+    if name in _BACKUP_FILES and os.path.exists(path):
+        try:
+            _shutil.copyfile(path, path + ".bak")
+        except OSError:
+            pass
+    os.replace(tmp, path)
+    try:  # 디렉터리 항목까지 기록(리눅스). 지원하지 않는 OS 는 건너뜀
+        fd = os.open(DATA_DIR, os.O_RDONLY)
+        try:
+            os.fsync(fd)
+        finally:
+            os.close(fd)
+    except OSError:
+        pass
 
 
 def _load_settings() -> dict:
@@ -2933,23 +3044,93 @@ def _observe_sensor(account: AccountData, entity_id: str, state, attributes: dic
         logger.debug(f"[FEAT] 센서 관찰 실패: {e}")
 
 
-async def _ha_post(path: str, payload: dict) -> bool:
-    """HA Core API 호출(Supervisor 토큰). 실패해도 예외를 내지 않는다."""
+OUTBOX_MAX = 100
+OUTBOX_TTL = 24 * 3600
+_outbox_lock = asyncio.Lock()
+
+
+async def _ha_post_status(path: str, payload: dict) -> str:
+    """HA Core API POST. 'ok' | 'retry'(HA 가 재시작 중·연결 안 됨 → 나중에 다시) | 'fail'(보내도 안 되는 요청).
+
+    시간 초과는 HA 가 이미 처리했을 수 있어 다시 보내지 않는다(알림 중복 방지).
+    """
     if not config["supervisor_token"]:
-        return False
+        return "fail"
     import aiohttp
     url = f"{config['ha_url']}/api/{path}"
     headers = {"Authorization": f"Bearer {config['supervisor_token']}", "Content-Type": "application/json"}
     try:
         async with aiohttp.ClientSession(timeout=aiohttp.ClientTimeout(total=10)) as session:
             async with session.post(url, json=payload, headers=headers) as resp:
+                if resp.status >= 500:
+                    logger.warning(f"[NOTIFY] {path}: HA 가 응답하지 않음(HTTP {resp.status}, 재시작 중일 수 있음)")
+                    return "retry"
                 if resp.status >= 300:
                     logger.warning(f"[NOTIFY] {path} 실패: HTTP {resp.status}")
-                    return False
-                return True
+                    return "fail"
+                return "ok"
+    except aiohttp.ClientConnectionError as e:
+        logger.warning(f"[NOTIFY] {path}: HA 에 연결하지 못함({str(e)[:80]})")
+        return "retry"
     except Exception as e:  # noqa: BLE001
-        logger.warning(f"[NOTIFY] {path} 실패: {e}")
-        return False
+        logger.warning(f"[NOTIFY] {path} 실패: {str(e)[:120]}")
+        return "fail"
+
+
+def _outbox_add(path: str, payload: dict) -> None:
+    st = _state()
+    box = [x for x in (st.get("outbox") or []) if isinstance(x, dict)]
+    box.append({"path": path, "payload": payload, "ts": time.time()})
+    st["outbox"] = box[-OUTBOX_MAX:]
+    _save_state()
+    logger.info("[NOTIFY] HA 가 응답하지 않아 보관해 두었습니다 — HA 가 돌아오면 다시 보냅니다")
+
+
+async def _ha_post(path: str, payload: dict) -> bool:
+    """HA Core API 호출(Supervisor 토큰). 예외를 내지 않는다.
+
+    HA 가 재시작 중이라 못 보낸 알림·이벤트·가계부 기록은 /data 에 보관했다가(애드온이 재시작해도 유지)
+    HA 가 돌아오면 순서대로 다시 보낸다(최대 100건, 24시간).
+    """
+    status = await _ha_post_status(path, payload)
+    if status == "retry":
+        _outbox_add(path, payload)
+    return status == "ok"
+
+
+async def _flush_outbox() -> int:
+    """보관해 둔 HA 호출을 다시 보낸다. HA 가 아직 응답하지 않으면 그 자리에서 멈추고 다음에 이어서."""
+    if not _state().get("outbox"):
+        return 0
+    async with _outbox_lock:
+        st = _state()
+        box = [x for x in (st.get("outbox") or []) if isinstance(x, dict)]
+        taken = {id(x) for x in st.get("outbox") or []}
+        now = time.time()
+        keep, sent, stalled = [], 0, False
+        for item in box:
+            try:
+                age = now - float(item.get("ts") or 0)
+            except (TypeError, ValueError):
+                continue
+            if age > OUTBOX_TTL or not isinstance(item.get("path"), str):
+                continue
+            if stalled:
+                keep.append(item)
+                continue
+            status = await _ha_post_status(item["path"], item.get("payload") or {})
+            if status == "ok":
+                sent += 1
+            elif status == "retry":
+                stalled = True
+                keep.append(item)
+        # 보내는 동안 새로 보관된 것은 그대로 둔다
+        added = [x for x in (st.get("outbox") or []) if id(x) not in taken]
+        st["outbox"] = (keep + added)[-OUTBOX_MAX:]
+        _save_state()
+    if sent:
+        logger.info(f"[NOTIFY] 보관해 둔 HA 알림·이벤트 {sent}건을 보냈습니다")
+    return sent
 
 
 def _notification_id(tag: str) -> str:
@@ -3036,6 +3217,9 @@ def _note_spend(account: AccountData, cost: int) -> None:
     now = FT.now_kst()
     _pending_spend = IN.prune_pending(_pending_spend, now.timestamp())
     _pending_spend.append({"acct": aid, "month": now.strftime("%Y-%m"), "ts": now.timestamp(), "cost": int(cost)})
+    # 구매 직후 재시작해도 원장에 잡히기 전까지 예산 가드가 이 지출을 기억하도록 저장
+    _state()["pending_spend"] = list(_pending_spend)
+    _save_state()
 
 
 def _labels() -> dict:
@@ -3051,6 +3235,13 @@ def _queue_household(items: list) -> None:
     except Exception:  # noqa: BLE001
         return
     _household_queue.extend(items)
+    _state()["household_queue"] = list(_household_queue)[-500:]  # 90초 안에 재시작해도 잃지 않게
+    _save_state()
+    _schedule_household_flush()
+
+
+def _schedule_household_flush() -> None:
+    global _household_task
     if _household_task is None or _household_task.done():
         _household_task = asyncio.get_event_loop().create_task(_flush_household())
 
@@ -3059,6 +3250,8 @@ async def _flush_household() -> None:
     await asyncio.sleep(90)
     items = list(_household_queue)
     _household_queue.clear()
+    _state().pop("household_queue", None)  # 이제부터는 보내기 실패분이 보관함(outbox)에 남는다
+    _save_state()
     payloads = IN.household_payloads(items, _labels(), FT.now_kst().date())
     sent = 0
     for pl in payloads:
@@ -3156,7 +3349,7 @@ async def _insight_tick() -> None:
     n = settings["notify"]
     st = _state()
     today = now.date().isoformat()
-    if n["weekly_report"] and IN.in_window(now, 6, 9) and st.get("weekly_report") != today:
+    if n["weekly_report"] and IN.in_window(now, 6, 9, 0, 180) and st.get("weekly_report") != today:
         st["weekly_report"] = today
         _save_state()
         budgets = {aid: settings["budget"]["monthly"] for aid in _labels()}
@@ -3164,7 +3357,7 @@ async def _insight_tick() -> None:
         body = "\n".join(FT.safe_notify_text(line, 300) for line in body.splitlines())
         await fire_event("dhlotto45_weekly_report", {"title": title})
         await notify_user(title, body, "dhlotto45_weekly")
-    if n["deadline_reminder"] and config["enable_lotto645"] and IN.in_window(now, 5, 18) \
+    if n["deadline_reminder"] and config["enable_lotto645"] and IN.in_window(now, 5, 18, 0, 90) \
             and st.get("deadline_reminder") != today:
         st["deadline_reminder"] = today
         _save_state()
@@ -3218,6 +3411,34 @@ def _auto_buy_block_reason(account: Optional[AccountData], action: str, amount: 
     return _budget_block_reason(account, amount)
 
 
+AUTO_WAIT_MARGIN_MIN = 2.0
+_auto_wait_logged: dict = {}
+
+
+async def _auto_buy_waiting(sch: dict, targets: list) -> str:
+    """일정 실행을 잠시 미뤄야 하면 사유. 애드온이 막 시작해 로그인 중이거나, 로또 대상 계정이 로그인 전이면
+    한 번 로그인을 시도해 본다(로그인 보호 규칙: 90초 간격·시간당 6회가 그대로 적용)."""
+    if not _startup_done:
+        return "애드온 시작(로그인) 중"
+    if not str(sch.get("action", "")).startswith("lotto"):
+        return ""
+    names = list(accounts.keys())
+    for aid in targets:
+        username = resolve_alias(names, aid)
+        account = accounts.get(username) if username else None
+        if not account or not account.enabled or not account.client or account.client.logged_in:
+            continue
+        if account.last_action and account.last_action.get("status") == "running":
+            continue
+        try:
+            await account.client.async_login()
+        except Exception as e:  # noqa: BLE001
+            logger.debug(f"[AUTO] 로그인 재시도 실패: {e}")
+        if not account.client.logged_in:
+            return f"{_alias_of(username)[1]} 로그인 대기"
+    return ""
+
+
 async def _auto_buy_tick() -> None:
     settings = _load_settings()
     if not settings["auto_buy"]["enabled"]:
@@ -3231,12 +3452,19 @@ async def _auto_buy_tick() -> None:
     aliases = _aliases()
     order = [aliases[u][0] for u in accounts]
     for sch, key in due:
+        label, amount = action_label(sch["action"])
+        targets = FT.schedule_targets(sch, order)
+        # 재시작 직후라 아직 로그인 중이면 실행 창(10분)이 거의 끝날 때까지 기다린다(그냥 건너뛰면 그 주 구매를 놓침).
+        waiting = await _auto_buy_waiting(sch, targets)
+        if waiting and FT.schedule_minutes_left(sch, now) > AUTO_WAIT_MARGIN_MIN:
+            if _auto_wait_logged.get(key) != waiting:
+                _auto_wait_logged[key] = waiting
+                logger.info(f"[AUTO] 일정 {sch['name'] or sch['id']}: {waiting} — 잠시 뒤 다시 확인합니다")
+            continue
         # 실행 전에 먼저 기록: 도중에 재시작돼도 같은 날 두 번 사지 않는다.
         done[key] = int(time.time())
         st["auto_done"] = FT.prune_done(done, now.date())
         _save_state()
-        label, amount = action_label(sch["action"])
-        targets = FT.schedule_targets(sch, order)
         logger.info(f"[AUTO] 일정 {sch['name'] or sch['id']} 실행: {label} → {', '.join(targets) or '대상 없음'}")
         for i, aid in enumerate(targets):
             username = resolve_alias(list(accounts.keys()), aid)
@@ -3265,11 +3493,18 @@ async def auto_buy_loop() -> None:
         except Exception as e:  # noqa: BLE001
             logger.error(f"[AUTO] 일정 처리 오류: {e}", exc_info=True)
         try:
-            await _insight_tick()
+            if _startup_done:  # 로그인 전 상태로 '안 샀어요' 같은 알림을 보내지 않게, 시작이 끝난 뒤부터
+                await _insight_tick()
         except asyncio.CancelledError:
             raise
         except Exception as e:  # noqa: BLE001
             logger.error(f"[INSIGHT] 처리 오류: {e}", exc_info=True)
+        try:
+            await _flush_outbox()
+        except asyncio.CancelledError:
+            raise
+        except Exception as e:  # noqa: BLE001
+            logger.error(f"[NOTIFY] 보관함 처리 오류: {e}", exc_info=True)
         await asyncio.sleep(30)
 
 
@@ -3487,6 +3722,7 @@ async def health(request: Request):
     return {
         "status": status,
         "version": APP_VERSION,
+        "starting": not _startup_done,
         "ingress": is_ingress_request(request),
         "accounts": accounts_status,
         "total_accounts": len(accounts),
@@ -3515,4 +3751,5 @@ async def list_accounts():
 
 
 if __name__ == "__main__":
-    uvicorn.run(app, host="0.0.0.0", port=60099, log_level="info")
+    # 열린 연결을 5초까지만 기다리고 정리 작업(lifespan 종료)으로 넘어간다(Supervisor 는 20초 뒤 강제 종료).
+    uvicorn.run(app, host="0.0.0.0", port=60099, log_level="info", timeout_graceful_shutdown=5)

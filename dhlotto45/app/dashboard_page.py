@@ -550,6 +550,7 @@ footer { color: var(--muted); font-size: 12px; text-align: center; padding: 22px
       exportCsv: "⬇ CSV 내보내기", exportJson: "⬇ 백업(JSON)", importJson: "⬆ 백업 가져오기", importOk: "가져오기 완료: 추가 ", importSkip: "건, 건너뜀 ", importFail: "가져오기 실패: ",
       exportFail: "내보내기 실패: ", qTop: "맨 위로",
       mqttDown: "📡 MQTT 브로커에 연결되지 않아 HA 센서·버튼이 갱신되지 않아요",
+      starting: "⏳ 애드온을 시작하는 중입니다 — 동행복권 로그인이 끝나면 최신 정보로 바뀝니다(보통 1분 안). 지금 보이는 값은 재시작 전 마지막 값입니다.",
       mqttHow: "Mosquitto broker 애드온이 실행 중인지 확인하세요. 애드온 구성의 MQTT 아이디·비밀번호를 비워 두면 Mosquitto 가 이 애드온 전용 계정을 자동으로 줍니다. 연결되면 센서·버튼이 자동으로 다시 만들어지고, 이 화면의 구매는 MQTT 와 상관없이 됩니다.", expand: "펼치기", collapse: "접기",
       foldLotto: "✍️ 번호 직접 고르기 (수동·반자동)", foldPension: "✍️ 조·번호 직접 고르기 (수동)", foldSchedule: "➕ 일정 추가", foldNotify: "🔔 알림 설정",
       q_summary: "요약", q_buy: "구매", q_receipt: "용지", q_favorites: "즐겨찾기", q_lotto_current: "로또", q_lotto_prev: "지난 로또",
@@ -657,6 +658,7 @@ footer { color: var(--muted); font-size: 12px; text-align: center; padding: 22px
       exportCsv: "⬇ Export CSV", exportJson: "⬇ Backup (JSON)", importJson: "⬆ Import backup", importOk: "Imported: added ", importSkip: ", skipped ", importFail: "Import failed: ",
       exportFail: "Export failed: ", qTop: "Top",
       mqttDown: "📡 Not connected to the MQTT broker, so HA sensors and buttons are not updating",
+      starting: "⏳ The add-on is starting — values refresh once the DH Lottery sign-in finishes (usually within a minute). What you see now is from before the restart.",
       mqttHow: "Check that the Mosquitto broker add-on is running. Leave the MQTT username/password empty in the add-on configuration and Mosquitto gives this add-on its own account automatically. Sensors and buttons are recreated once connected; buying from this page works without MQTT.", expand: "Expand", collapse: "Collapse",
       foldLotto: "✍️ Pick numbers (manual / semi-auto)", foldPension: "✍️ Pick group & number (manual)", foldSchedule: "➕ Add schedule", foldNotify: "🔔 Notification settings",
       q_summary: "Summary", q_buy: "Buy", q_receipt: "Slip", q_favorites: "Favorites", q_lotto_current: "Lotto", q_lotto_prev: "Last lotto",
@@ -1607,6 +1609,7 @@ footer { color: var(--muted); font-size: 12px; text-align: center; padding: 22px
     var acc = currentAcc();
     renderHero(acc);
     renderCelebrate(acc);
+    if (data.starting) notes.appendChild(h("div", { cls: "notice", text: t("starting") }));
     if (data.mqtt_connected === false) notes.appendChild(h("div", { cls: "notice warn" }, [h("b", { text: t("mqttDown") }),
       h("div", { cls: "hint closed", text: (data.mqtt_error ? "(" + data.mqtt_error + ") " : "") + t("mqttHow") })]));
     if (!data.purchase_available) notes.appendChild(h("div", { cls: "notice warn has-art" }, [art("empty", "notice-img", ""),

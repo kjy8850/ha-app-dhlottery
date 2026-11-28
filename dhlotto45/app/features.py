@@ -202,6 +202,13 @@ def due_schedules(settings, now_kst: datetime, done) -> list:
     return out
 
 
+def schedule_minutes_left(schedule, now_kst: datetime) -> float:
+    """일정 실행 창(예약 시각 ~ +SCHED_WINDOW_MIN 분)이 끝날 때까지 남은 분."""
+    hh, mm = (int(x) for x in str(schedule.get("time") or "00:00").split(":"))
+    start = now_kst.replace(hour=hh, minute=mm, second=0, microsecond=0)
+    return (start + timedelta(minutes=SCHED_WINDOW_MIN) - now_kst).total_seconds() / 60.0
+
+
 def schedule_targets(schedule, aliases_in_order) -> list:
     """일정이 대상으로 하는 계정 별칭 목록(account_N)."""
     acc = schedule.get("account")

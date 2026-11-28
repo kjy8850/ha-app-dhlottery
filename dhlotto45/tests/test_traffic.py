@@ -346,7 +346,9 @@ check(delays[1:6] == [60, 120, 240, 480, 3600.0], f"오류가 이어지면 1→2
 
 src_main = open(os.path.join(HERE, "..", "app", "main.py"), encoding="utf-8").read()
 check("await account.client.async_login(manual=True)" in src_main, "대시보드 '다시 로그인'은 사용자 동작으로 표시")
-check("_attach_login_guard(account)" in src_main and src_main.index("_attach_login_guard(account)") < src_main.index("await account.client.async_login()\n\n        logger.info(f\"[INIT]"),
+_prep = src_main[src_main.index("def _prepare_account"):src_main.index("async def init_clients")]
+_init = src_main[src_main.index("async def init_account"):src_main.index("def _prepare_account")]
+check("_attach_login_guard(account)" in _prep and _init.index("_prepare_account(account)") < _init.index("async_login()"),
       "로그인 보호 상태를 불러온 뒤 첫 로그인")
 
 
