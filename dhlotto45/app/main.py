@@ -1,6 +1,6 @@
 # -*- coding: utf-8 -*-
 """
-Lotto 45 Add-on Main Application v2.13.0
+Lotto 45 Add-on Main Application v2.14.0
 Home Assistant Add-on for DH Lottery 6/45
 v2.0.8 - Session keep-alive fix + retry path overhaul (full session reset on any error)
 """
@@ -25,7 +25,8 @@ from fastapi.responses import HTMLResponse, JSONResponse
 from fastapi.middleware.cors import CORSMiddleware
 import uvicorn
 
-from dh_lottery_client import DhLotteryClient, DhLotteryError, DhLotteryLoginError
+from dh_lottery_client import DhAPIError, DhLotteryClient, DhLotteryError, DhLotteryLoginError
+import dh_http as H
 import features as FT
 import insights as IN
 from dh_lotto_645 import DhLotto645, DhLotto645SelMode, DhLotto645Error, _rank_drawed_to_result
@@ -117,7 +118,7 @@ class AccountData:
         # 대시보드에서 실행한 마지막 구매 작업 상태
         self.last_action: Optional[dict] = None
 
-APP_VERSION = "2.13.0"
+APP_VERSION = "2.14.0"
 FIXED_UPDATE_INTERVAL = 3600  # 센서 갱신 주기(초). v2.6.2 부터 설정 옵션 제거
 
 # Configuration variables
@@ -815,13 +816,13 @@ async def execute_button_purchase(account: AccountData, button_id: str):
     if button_id == "buy_manual":
         manual_numbers_text = account.manual_numbers_state
         if not manual_numbers_text:
-            await publish_purchase_error(account, "Please enter manual numbers")
+            await publish_purchase_error(account, "수동 번호가 비어 있습니다. 번호 6개를 쉼표로 넣으세요(예: 1,2,3,auto,auto,auto — auto 는 자동).")
             return
 
         try:
             parts = [p.strip() for p in manual_numbers_text.split(",")]
             if len(parts) != 6:
-                await publish_purchase_error(account, f"Must provide 6 values (got {len(parts)})")
+                await publish_purchase_error(account, f"번호는 6칸을 넣어야 합니다(지금 {len(parts)}칸). 예: 1,2,3,auto,auto,auto")
                 return
 
             manual_numbers = []
@@ -834,15 +835,15 @@ async def execute_button_purchase(account: AccountData, button_id: str):
                     try:
                         num = int(part)
                         if num <= 0 or num >= 46:
-                            await publish_purchase_error(account, f"Numbers must be 1-45 (got {num})")
+                            await publish_purchase_error(account, f"번호는 1~45 사이여야 합니다(입력: {num}).")
                             return
                         manual_numbers.append(num)
                     except ValueError:
-                        await publish_purchase_error(account, f"Invalid input: {part}")
+                        await publish_purchase_error(account, f"'{part[:10]}' 는 번호가 아닙니다. 숫자(1~45) 또는 auto 를 넣으세요.")
                         return
 
             if len(manual_numbers) != len(set(manual_numbers)):
-                await publish_purchase_error(account, "Duplicate numbers")
+                await publish_purchase_error(account, "같은 번호가 두 번 들어갔습니다. 서로 다른 번호를 넣으세요.")
                 return
 
             if auto_count == 0:
@@ -858,7 +859,7 @@ async def execute_button_purchase(account: AccountData, button_id: str):
             manual_slots = [DhLotto645.Slot(mode=mode, numbers=final_numbers)]  # 수동 1게임 = 1슬롯
 
         except Exception as e:
-            await publish_purchase_error(account, f"Error: {str(e)}")
+            await publish_purchase_error(account, f"수동 번호를 읽지 못했습니다: {str(e)[:120]}")
             return
 
     reason = _budget_block_reason(account, 1000 if button_id in ("buy_manual", "buy_auto_1") else WEEKLY_LOTTO_LIMIT * 1000)
@@ -938,8 +939,9 @@ async def init_account(account: AccountData) -> bool:
     try:
         logger.info(f"[INIT][{username}] Initializing...")
         account.client = DhLotteryClient(account.username, account.password)
-        await account.client.async_login()
-
+        _attach_login_guard(account)
+        # 로그인보다 먼저 준비한다: 시작할 때 사이트 점검 등으로 로그인이 실패해도
+        # 다음 주기에 다시 로그인해 이어서 동작하도록(예전에는 재시작 전까지 멈춰 있었다).
         if config["enable_lotto645"]:
             account.lotto_645 = DhLotto645(account.client)
             account.analyzer = DhLottoAnalyzer(account.client)
@@ -950,6 +952,7 @@ async def init_account(account: AccountData) -> bool:
                 executable_path=os.getenv("CHROMIUM_PATH") or None,
                 round_provider=_pension_latest_round,
             )
+        await account.client.async_login()
 
         logger.info(f"[INIT][{username}] Success")
         return True
@@ -1028,6 +1031,23 @@ async def init_clients():
 
 SENSOR_CACHE_FILE = "sensor_cache.json"
 _cache_save_task = None
+
+
+def _attach_login_guard(account: "AccountData") -> None:
+    """로그인 시도 제한 상태를 /data 에 저장해 재시작(워치독 재시작 포함)해도 유지한다.
+    비밀번호를 바꾸면 지문이 달라져 제한이 풀린다."""
+    key = _account_key(account.username)
+    saved = (_state().get("login_guard") or {}).get(key)
+
+    def save(d: dict) -> None:
+        st = _state()
+        guards = st.get("login_guard") if isinstance(st.get("login_guard"), dict) else {}
+        guards[key] = d
+        st["login_guard"] = guards
+        _save_state()
+
+    account.client.login_guard = H.LoginGuard(H.credential_fingerprint(account.username, account.password),
+                                              saved, on_change=save)
 
 
 def _account_key(username: str) -> str:
@@ -1213,11 +1233,12 @@ async def background_tasks_for_account(account: AccountData):
     masked = mask_username(username)
 
     if not account.client or not account.client.logged_in:
-        logger.warning(f"[BG][{masked}] Skipping background task - not logged in")
-        return
+        # 예전에는 여기서 멈춰 재시작 전까지 아무것도 안 했다. 이제 평소 주기에 로그인 보호 규칙에 따라 다시 시도한다.
+        logger.warning(f"[BG][{masked}] 로그인 전 상태 — 평소 주기에 다시 로그인을 시도합니다")
 
     await asyncio.sleep(random.uniform(5.0, 30.0))
     was_purchase_available = True
+    errors = 0
 
     while True:
         try:
@@ -1251,12 +1272,16 @@ async def background_tasks_for_account(account: AccountData):
                 account.closed_snapshot_done = False
             was_purchase_available = True
             await update_sensors_for_account(account)
+            errors = 0
             await asyncio.sleep(compute_poll_delay(config["update_interval"]))
         except asyncio.CancelledError:
             break
         except Exception as e:
-            logger.error(f"[BG][{masked}] Error: {e}", exc_info=True)
-            await asyncio.sleep(60)
+            # 오류가 이어지면 점점 길게 쉰다(1분 → 2분 → … 최대 1시간): 사이트 점검 중 1분마다 두드리지 않도록.
+            errors += 1
+            delay = H.error_backoff(errors)
+            logger.error(f"[BG][{masked}] Error ({errors}회 연속, {int(delay)}초 뒤 재시도): {e}", exc_info=errors == 1)
+            await asyncio.sleep(delay)
 
 
 def _ltwn_result_to_icon_color(ltwn_result: str) -> tuple[str, str]:
@@ -1740,7 +1765,7 @@ async def update_sensors_for_account(account: AccountData, force: bool = False):
             logger.info(f"[SENSOR][{username}] Re-login successful")
         except Exception as e:
             now_kst = datetime.now(_TZ_KST)
-            msg = str(e)[:255]
+            msg = H.friendly_error(e)
             logger.error(f"[SENSOR][{username}] Login failed: {e}")
 
             # 로그인 오류 센서
@@ -2123,7 +2148,7 @@ async def update_sensors_for_account(account: AccountData, force: bool = False):
     except DhLotteryLoginError as e:
         if account.client:
             account.client.logged_in = False
-        msg = str(e)[:255]
+        msg = H.friendly_error(e)
         now_kst = datetime.now(_TZ_KST)
 
         # 로그인 오류 센서
@@ -2147,18 +2172,20 @@ async def update_sensors_for_account(account: AccountData, force: bool = False):
         logger.warning(f"[SENSOR][{username}] Login/API failed: {e}")
 
     except DhLotteryError as e:
-        if account.client:
+        # 세션이 끊긴 경우(HTML 응답)만 로그아웃으로 본다. 시간 초과·연결 오류는 로그인 상태를 그대로 두어
+        # 다음 주기에 불필요한 로그인을 하지 않고, 화면에도 '로그인 오류'로 띄우지 않는다.
+        session_lost = isinstance(e, DhAPIError)
+        if account.client and session_lost:
             account.client.logged_in = False
-        msg = str(e)[:255]
+        msg = H.friendly_error(e)
         now_kst = datetime.now(_TZ_KST)
-
-        # API 오류 센서
-        await publish_sensor_for_account(account, "lotto45_login_error", msg, {
-            "error": str(e),
-            "timestamp": datetime.now(timezone.utc).isoformat(),
-            "friendly_name": "로그인/API 오류",
-            "icon": "mdi:account-alert",
-        })
+        if session_lost:
+            await publish_sensor_for_account(account, "lotto45_login_error", msg, {
+                "error": str(e)[:255],
+                "timestamp": datetime.now(timezone.utc).isoformat(),
+                "friendly_name": "로그인/API 오류",
+                "icon": "mdi:account-alert",
+            })
 
         # 동기화 상태 센서 (API 실패)
         await publish_sensor_for_account(account, "lotto45_sync_status", "동기화 실패 (API 오류)", {
@@ -2173,7 +2200,7 @@ async def update_sensors_for_account(account: AccountData, force: bool = False):
         logger.warning(f"[SENSOR][{username}] Update failed (API): {e}")
 
     except Exception as e:
-        msg = str(e)[:255]
+        msg = H.friendly_error(e)
         now_kst = datetime.now(_TZ_KST)
 
         # 동기화 상태 센서 (알 수 없는 오류)
@@ -2572,7 +2599,7 @@ async def api_relogin(request: Request):
             if not ok:
                 raise DhLotteryLoginError("계정 초기화/로그인에 실패했습니다.")
         else:
-            await account.client.async_login()
+            await account.client.async_login(manual=True)
         await update_sensors_for_account(account)
         logger.info(f"[DASH][{mask_username(username)}] 원클릭 재로그인 성공")
         return JSONResponse({"ok": True, "logged_in": True}, headers=_SECURITY_HEADERS)
@@ -2682,6 +2709,21 @@ async def api_insights(request: Request):
     """럭키 랩: 운 지수·이번 달 예산·당첨금 수령 기한(애드온이 본 기록 기준)."""
     _require_ingress(request)
     return JSONResponse(_insight_snapshot(), headers=_SECURITY_HEADERS)
+
+
+@app.get("/api/notify/services")
+async def api_notify_services(request: Request):
+    """HA 에 있는 알림 서비스 목록(notify.*). 설정 화면에서 골라 쓰게 한다. Ingress 전용."""
+    _require_ingress(request)
+    services = await _ha_get("services")
+    names = []
+    for d in services or []:
+        if isinstance(d, dict) and d.get("domain") == "notify":
+            for svc in sorted((d.get("services") or {}).keys()):
+                name = f"notify.{svc}"
+                if FT.NOTIFY_SERVICE_RE.match(name) and svc not in ("notify", "persistent_notification", "send_message"):
+                    names.append(name)
+    return JSONResponse({"services": names[:50]}, headers=_SECURITY_HEADERS)
 
 
 @app.get("/api/household/status")

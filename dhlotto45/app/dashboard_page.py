@@ -481,7 +481,9 @@ footer { color: var(--muted); font-size: 12px; text-align: center; padding: 22px
       autoAdd: "일정 추가", autoEmpty: "등록된 일정이 없습니다.", autoAllAcc: "모든 계정", autoDel: "일정 삭제",
       autoGuard: "보호 장치: 일정당 하루 1번 · 예약 후 10분 안에만 실행 · 판매 시간·로그인·예치금 확인 · 주간 5게임·연금 하루 한도·계정 간 20초",
       autoNeedDay: "요일을 하나 이상 고르세요.", dayNames: "월,화,수,목,금,토,일",
-      notify: "알림", nPersistent: "HA 알림(종 모양)", nService: "모바일 알림 서비스", nServicePh: "notify.mobile_app_내폰", nWin: "당첨 알림",
+      notify: "알림", nPersistent: "HA 알림(종 모양)", nService: "모바일 알림 서비스", nServicePh: "목록에서 고르거나 입력 (비우면 HA 알림만)",
+      nServiceHint: "칸을 누르면 HA에 있는 알림 서비스가 목록으로 나옵니다. 휴대폰 HA 앱은 notify.mobile_app_기기이름, 카카오톡(kakao-noti)은 notify.kakao_… 입니다. 고른 뒤 '테스트 알림'으로 확인하세요.",
+      nServiceNone: "HA에서 알림 서비스를 찾지 못했습니다. 휴대폰에 HA 앱을 설치·로그인하면 notify.mobile_app_… 이 생깁니다.", nWin: "당첨 알림",
       nPurchase: "구매 결과 알림", nLow: "예치금 부족 알림", nThreshold: "부족 기준(원)", nTest: "테스트 알림", nTestOk: "보냈습니다. HA 알림·휴대폰을 확인하세요.",
       nTestFail: "보내지 못했습니다. 알림 서비스 이름을 확인하세요.", nEvents: "자동화용 이벤트: dhlotto45_purchase · dhlotto45_win · dhlotto45_low_deposit · dhlotto45_weekly_report",
       insight: "럭키 랩", q_insight: "럭키랩", luckTitle: "운 지수", luckTop: "상위", luckNone: "추첨이 끝난 구매 기록이 쌓이면 운 지수를 계산합니다.",
@@ -586,7 +588,9 @@ footer { color: var(--muted); font-size: 12px; text-align: center; padding: 22px
       autoAdd: "Add schedule", autoEmpty: "No schedules yet.", autoAllAcc: "All accounts", autoDel: "Delete schedule",
       autoGuard: "Safeguards: once per schedule per day · runs only within 10 min of the time · sales hours, login and deposit checks · weekly 5 games, pension daily limit, 20 s between accounts",
       autoNeedDay: "Pick at least one day.", dayNames: "Mon,Tue,Wed,Thu,Fri,Sat,Sun",
-      notify: "Notifications", nPersistent: "HA notifications (bell)", nService: "Mobile notify service", nServicePh: "notify.mobile_app_my_phone", nWin: "Win alerts",
+      notify: "Notifications", nPersistent: "HA notifications (bell)", nService: "Mobile notify service", nServicePh: "Pick from the list or type (empty = HA notifications only)",
+      nServiceHint: "Tap the field to see the notify services in your HA. The phone app is notify.mobile_app_<device>, Kakao Talk (kakao-noti) is notify.kakao_…. Then press 'Test notification'.",
+      nServiceNone: "No notify services found in HA. Install and sign in to the HA app on your phone to get notify.mobile_app_….", nWin: "Win alerts",
       nPurchase: "Purchase results", nLow: "Low deposit alerts", nThreshold: "Low deposit below (KRW)", nTest: "Send test", nTestOk: "Sent. Check HA notifications and your phone.",
       nTestFail: "Could not send. Check the notify service name.", nEvents: "Automation events: dhlotto45_purchase · dhlotto45_win · dhlotto45_low_deposit · dhlotto45_weekly_report",
       insight: "Lucky Lab", q_insight: "Lab", luckTitle: "Luck index", luckTop: "Top", luckNone: "The luck index appears once some drawn tickets are recorded.",
@@ -688,7 +692,7 @@ footer { color: var(--muted); font-size: 12px; text-align: center; padding: 22px
   var data = null, current = null, timer = null, saveTimer = null, saveState = "";
   var settings = null, stats = null, statsScope = "all", modalOk = null;
   var numStats = null, numStatsAt = 0, numStatsErr = "", nsRounds = 50, nsView = "freq";
-  var insights = null, insightScope = "acc", calFeed = null;
+  var insights = null, insightScope = "acc", calFeed = null, notifyServices = null;
   var inHaApp = /Home ?Assistant\//i.test(navigator.userAgent || "");
   var gen = { mode: "random", odd: false, sum: false, seq: false };
   var autoDraft = { action: "lotto_auto_1", time: "09:00", days: [5], account: "all" };
@@ -1495,10 +1499,12 @@ footer { color: var(--muted); font-size: 12px; text-align: center; padding: 22px
       } })]);
     }
     body.push(ntog("persistent", t("nPersistent")));
-    var svc = h("input", { type: "text", value: nt.service || "", placeholder: t("nServicePh"), "aria-label": t("nService"), autocomplete: "off", onchange: function (e) {
+    var svc = h("input", { type: "text", list: "dhl-notify-services", value: nt.service || "", placeholder: t("nServicePh"), "aria-label": t("nService"), autocomplete: "off", onchange: function (e) {
       saveSettings({ notify: { service: e.target.value.trim() } }, function (ok) { if (ok && e.target.value.trim() && !settings.notify.service) toast(t("nTestFail"), "err"); });
     } });
-    body.push(h("div", { cls: "field" }, [h("span", { text: t("nService") }), svc]));
+    var dl = h("datalist", { id: "dhl-notify-services" }, (notifyServices || []).map(function (n) { return h("option", { value: n }); }));
+    body.push(h("div", { cls: "field" }, [h("span", { text: t("nService") }), svc, dl]));
+    body.push(h("div", { cls: "hint", text: notifyServices && !notifyServices.length ? t("nServiceNone") : t("nServiceHint") }));
     body.push(ntog("win", t("nWin")));
     body.push(ntog("purchase", t("nPurchase")));
     body.push(ntog("low_deposit", t("nLow")));
@@ -1535,7 +1541,10 @@ footer { color: var(--muted); font-size: 12px; text-align: center; padding: 22px
       .then(function (r) { return r.json().catch(function () { return {}; }).then(function (j) { if (!r.ok) throw new Error(j.detail || ("HTTP " + r.status)); return j; }); });
   }
   function postJson(url, body) { return sendJson(url, "POST", body); }
-  function loadSettings() { return getJson("api/settings").then(function (j) { settings = j; }).catch(function () {}); }
+  function loadSettings() {
+    if (notifyServices === null) getJson("api/notify/services").then(function (j) { notifyServices = j.services || []; }).catch(function () { notifyServices = []; });
+    return getJson("api/settings").then(function (j) { settings = j; }).catch(function () {});
+  }
   function loadStats() {
     var q = statsScope === "acc" && current ? "?account=" + encodeURIComponent(current) : "";
     return getJson("api/stats" + q).then(function (j) { stats = j; }).catch(function () {});

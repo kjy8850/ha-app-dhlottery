@@ -1,5 +1,5 @@
 name: "DH Lotto 45"
-version: "2.13.0"
+version: "2.14.0"
 slug: "dhlotto45"
 description: "DH Lottery Lotto 6/45 Add-on with MQTT Discovery - Multi-Account Support"
 url: "https://github.com/redchupa/ha-app-dhlottery"

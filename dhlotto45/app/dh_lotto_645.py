@@ -3,6 +3,8 @@ import json
 import logging
 
 import aiohttp
+
+import dh_http as H
 from dataclasses import dataclass, field
 from enum import StrEnum
 from typing import List, Dict, Optional
@@ -160,9 +162,12 @@ class DhLotto645:
     def __init__(self, client: DhLotteryClient):
         """Initialize DhLotto645 class."""
         self.client = client
+        self._round_cache: dict = {}
 
     async def async_get_round_info(self, round_no: Optional[int] = None) -> WinningData:
-        """Get specific round lottery information."""
+        """Get specific round lottery information. 추첨이 끝난 회차는 바뀌지 않으므로 기억해 두고 다시 묻지 않는다."""
+        if round_no and round_no in self._round_cache:
+            return self._round_cache[round_no]
         params = {
             "_": int(datetime.datetime.now().timestamp() * 1000),
         }
@@ -172,10 +177,10 @@ class DhLotto645:
         items = data.get('list', [])
 
         if not items or len(items) == 0:
-            raise DhLotto645Error(f"Failed to query round information. (round: {round_no})")
+            raise DhLotto645Error(f"회차 정보를 가져오지 못했습니다(회차: {round_no or '최신'}). 잠시 후 자동으로 다시 시도합니다.")
         item = items[0]
 
-        return DhLotto645.WinningData(
+        data = DhLotto645.WinningData(
             round_no=item.get('ltEpsd'),
             numbers=[
                 item.get("tm1WnNo"),
@@ -188,6 +193,11 @@ class DhLotto645:
             bonus_num=item.get("bnsWnNo"),
             draw_date=item.get("ltRflYmd"),
         )
+        if round_no and data.round_no == round_no and all(data.numbers):
+            if len(self._round_cache) > 60:
+                self._round_cache.pop(min(self._round_cache))
+            self._round_cache[round_no] = data
+        return data
 
     async def async_get_weekly_purchase_count(self) -> int:
         """이번 주 미추첨 구매 수량 반환 (주간 한도 확인용)."""
@@ -224,26 +234,26 @@ class DhLotto645:
                 _now = datetime.datetime.now(datetime.timezone(datetime.timedelta(hours=9)))
                 if _now.hour < 6:
                     raise DhLotto645Error(
-                        "[ERROR] Purchase time not available. (Purchase available from 6:00 to 24:00)"
+                        "지금은 로또 구매 불가 시간입니다(매일 00:00~06:00). 06:00 이후에 다시 시도하세요."
                     )
                 if _now.weekday() == 5 and _now.hour >= 20:
                     raise DhLotto645Error(
-                        "[ERROR] Purchase time not available. (Saturday purchase until 20:00, Sunday from 6:00)"
+                        "토요일 로또 판매는 20:00에 마감됐습니다. 일요일 06:00부터 다음 회차를 살 수 있습니다."
                     )
 
             def _check_item_count() -> None:
                 """Check purchase information item count."""
                 if len(_items) == 0:
-                    raise DhLotto645Error("[ERROR] No purchase numbers provided.")
+                    raise DhLotto645Error("구매할 번호가 없습니다. 번호를 입력하거나 자동 구매를 고르세요.")
                 if len(_items) > WEEKLY_LOTTO_LIMIT:
-                    raise DhLotto645Error(f"[ERROR] Maximum {WEEKLY_LOTTO_LIMIT} games can be purchased.")
+                    raise DhLotto645Error(f"한 번에 최대 {WEEKLY_LOTTO_LIMIT}게임까지 살 수 있습니다.")
                 for _idx, _item in enumerate(_items):
                     if (
                         _item.mode == DhLotto645SelMode.MANUAL
                         and len(_item.numbers) > 6
                     ):
                         raise DhLotto645Error(
-                            f"[ERROR] Game {_idx + 1}: Maximum 6 numbers allowed."
+                            f"{_idx + 1}번째 게임: 번호는 6개까지만 고를 수 있습니다."
                         )
 
             async def _async_check_weekly_limit() -> int:
@@ -255,7 +265,8 @@ class DhLotto645:
                 """Check if balance is sufficient."""
                 if _buy_count * 1000 > _balance.purchase_available:
                     raise DhLotto645Error(
-                        f"[ERROR] Insufficient balance. (Balance: {_balance.purchase_available})"
+                        f"예치금이 부족합니다(구매 가능 {int(_balance.purchase_available):,}원, 필요 {_buy_count * 1000:,}원). "
+                        "동행복권 사이트에서 예치금을 충전한 뒤 다시 시도하세요."
                     )
                 _LOGGER.debug(
                     f"Buy count: {_buy_count}, deposit: {_buy_count * 1000}/{_balance.purchase_available}"
@@ -283,7 +294,8 @@ class DhLotto645:
         async def get_user_ready_socket() -> str:
             """Get user ready socket."""
             _resp = await self.client.session.post(
-                url="https://ol.dhlottery.co.kr/olotto/game/egovUserReadySocket.json"
+                url="https://ol.dhlottery.co.kr/olotto/game/egovUserReadySocket.json",
+                headers=H.PURCHASE_HEADERS,
             )
             return json.loads(await _resp.text())["ready_ip"]
 
@@ -344,12 +356,13 @@ class DhLotto645:
                         _LOGGER.warning(f"[PURCHASE] 주문 준비 실패: {ex}. mainMode=N 확인 후 한 번 더 시도")
                         await self.client._async_ensure_main_mode_normal()
                         continue
-                    raise DhLotto645Error(f"[ERROR] 6/45 purchase failed before ordering. (Reason: {ex})") from ex
+                    raise DhLotto645Error(f"구매 준비 중 동행복권 연결이 원활하지 않아 주문을 보내지 않았습니다(결제 없음). 잠시 후 다시 시도하세요. (원인: {str(ex)[:120]})") from ex
                 _LOGGER.info(f"[PURCHASE] Sending to server - param: {param}")
                 _LOGGER.info(f"[PURCHASE] buy_items before param: {[(item.mode, item.numbers) for item in buy_items]}")
                 try:
                     resp = await self.client.session.post(
                         url="https://ol.dhlottery.co.kr/olotto/game/execBuy.do",
+                        headers=H.PURCHASE_HEADERS,
                         data={
                             "round": live_round,
                             "direct": direct,
@@ -365,7 +378,7 @@ class DhLotto645:
                         _LOGGER.warning(f"[PURCHASE] 주문 서버 연결 실패: {ex}. 한 번 더 시도")
                         await self.client._async_ensure_main_mode_normal()
                         continue
-                    raise DhLotto645Error(f"[ERROR] 6/45 purchase failed: cannot reach server. (Reason: {ex})") from ex
+                    raise DhLotto645Error(f"동행복권 구매 서버에 연결하지 못해 주문을 보내지 않았습니다(결제 없음). 잠시 후 다시 시도하세요. (원인: {str(ex)[:120]})") from ex
                 except Exception as ex:  # 보냈는데 응답을 못 받음 → 구매됐을 수 있음, 재시도 금지
                     raise DhLotto645Error(uncertain_order_message(ex)) from ex
                 try:
@@ -376,15 +389,15 @@ class DhLotto645:
                     raise DhLotto645Error(uncertain_order_message("unexpected response"))
                 if response.get("result", {}).get("resultCode") != "100":
                     raise DhLotto645Error(
-                        f"[ERROR] 6/45 purchase failed. (Reason: {response.get('result', {}).get('resultMsg', 'Unknown')})"
+                        f"동행복권이 구매를 거절했습니다(결제 없음): {response.get('result', {}).get('resultMsg') or '사유 미상'}"
                     )
                 return parse_result(response["result"])
-            raise DhLotto645Error("[ERROR] 6/45 purchase failed. (no attempt completed)")
+            raise DhLotto645Error("구매를 마치지 못했습니다(결제 없음). 잠시 후 다시 시도하세요.")
         except DhLotteryError:
             raise
         except Exception as ex:
             raise DhLotto645Error(
-                f"[ERROR] 6/45 purchase failed. (Reason: {str(ex)})"
+                f"로또 구매 중 오류가 났습니다. 동행복권 구매내역을 확인한 뒤 다시 시도하세요. (원인: {str(ex)[:120]})"
             ) from ex
 
     async def async_get_buy_history_this_week(self) -> list[BuyHistoryData]:

@@ -16,6 +16,7 @@ HTTP 클라이언트(aiohttp)로는 "로그인후 이용" 거부(E001)를 넘지
 (URL·셀렉터를 생성자 인자로 주입할 수 있게 설계).
 """
 
+import dh_http as H
 import asyncio
 import json
 import logging
@@ -396,6 +397,7 @@ class DhPensionBrowser:
             )
             browser = await self._start_browser(zd, browser_args)
             tab = await browser.get("about:blank")
+            await self._look_like_regular_chrome(tab, cdp_network)
 
             await self._install_dialog_autoaccept(tab, cdp_page)
             if self.block_resources:
@@ -419,6 +421,20 @@ class DhPensionBrowser:
             self._log.debug(
                 f"[PENSION-BR] 세션 종료 ({time.monotonic() - t0:.1f}s)"
             )
+
+    async def _look_like_regular_chrome(self, tab, cdp_network) -> None:
+        """User-Agent 의 'HeadlessChrome' 표시를 지우고 언어를 한국어로 맞춘다(실제 버전·운영체제는 그대로).
+
+        구매 흐름은 바꾸지 않는다. 실패해도 그대로 진행한다.
+        """
+        try:
+            ua = await tab.evaluate("navigator.userAgent")
+            if isinstance(ua, str) and "Headless" in ua:
+                await tab.send(cdp_network.set_user_agent_override(
+                    user_agent=H.unheadless_user_agent(ua), accept_language="ko-KR,ko;q=0.9,en-US;q=0.8,en;q=0.7"))
+                self._log.debug("[PENSION-BR] 브라우저 표시를 일반 크롬으로 맞춤")
+        except Exception as e:  # noqa: BLE001
+            self._log.debug(f"[PENSION-BR] User-Agent 조정 생략: {e}")
 
     async def _start_browser(self, zd, browser_args):
         """크로미움 기동 + DevTools 연결. 느린 기기를 위해 연결 대기를 늘리고 1회 재시도.

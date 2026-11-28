@@ -6,6 +6,7 @@ from typing import Any, Optional
 
 import aiohttp
 
+import dh_http as H
 from dh_rsa import RSAKey
 
 _LOGGER = logging.getLogger(__name__)
@@ -46,36 +47,20 @@ class DhLotteryClient:
         self._rsa_key = RSAKey()
         self._lock = asyncio.Lock()
         self.logged_in = False
+        # 로그인 시도 제한(계정 잠김·공격 오인 방지). main 이 저장된 상태를 넣어 재시작해도 유지한다.
+        self.login_guard = H.LoginGuard(H.credential_fingerprint(username, password))
         self._create_session()
 
     def _create_session(self):
         """세션을 생성합니다."""
         if self.session and not self.session.closed:
             return
-        
+
+        # 인증서 검증을 켠다(가짜 서버에 아이디·비밀번호를 보내지 않도록). 공통 헤더는 브라우저 정보만 두고,
+        # 요청 종류(페이지 이동·화면 안 데이터 요청·폼 제출)에 맞는 헤더는 요청마다 붙인다(dh_http).
         self.session = aiohttp.ClientSession(
-            connector=aiohttp.TCPConnector(ssl=False),
-            headers={
-                "User-Agent": "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) "
-                "Chrome/143.0.0.0 Safari/537.36",
-                "Connection": "keep-alive",
-                "Cache-Control": "max-age=0",
-                "sec-ch-ua": '"Google Chrome";v="143", "Chromium";v="143", "Not A(Brand";v="24"',
-                "sec-ch-ua-mobile": "?0",
-                "sec-ch-ua-platform": '"Windows"',
-                "Upgrade-Insecure-Requests": "1",
-                "Origin": DH_LOTTERY_URL,
-                "Content-Type": "application/x-www-form-urlencoded",
-                "Accept": "text/html,application/xhtml+xml,application/xml;q=0.9,image/avif,image/webp,image/apng,"
-                "*/*;q=0.8,application/signed-exchange;v=b3;q=0.7",
-                "Referer": f"{DH_LOTTERY_URL}/login",
-                "Sec-Fetch-Site": "same-origin",
-                "Sec-Fetch-Mode": "navigate",
-                "Sec-Fetch-User": "?1",
-                "Sec-Fetch-Dest": "document",
-                "Accept-Language": "ko-KR,ko;q=0.9,en-US;q=0.8,en;q=0.7",
-                "DNT": "1",
-            },
+            connector=aiohttp.TCPConnector(ssl=H.ssl_context()),
+            headers=H.browser_identity(),
             timeout=aiohttp.ClientTimeout(total=15, connect=10),
         )
 
@@ -99,7 +84,7 @@ class DhLotteryClient:
 
         if 'data' not in result:
             raise DhLotteryError("[ERROR] API response has no 'data' field.")
-        
+
         # Handle case where data is None
         data = result.get('data')
         return data if data is not None else {}
@@ -112,7 +97,8 @@ class DhLotteryClient:
         try:
             async with self.session.get(
                 url=f"{DH_LOTTERY_URL}/{path}",
-                params=params
+                params=params,
+                headers=H.xhr_headers(H.referer_for(path)),
             ) as resp:
                 return await self.handle_response_json(resp)
         except DhLotteryError:
@@ -139,15 +125,12 @@ class DhLotteryClient:
             for attempt in range(1, attempts + 1):
                 try:
                     return await self.async_get(path, params)
-                except DhLotteryError as e:
-                    # DhAPIError(JSON 깨짐), DhLotteryError(타임아웃/네트워크) 모두 동일 복구 경로.
+                except DhAPIError as e:
+                    # JSON 대신 HTML(로그인 화면)이 왔다 = 세션 만료. 이 경우에만 한 번 다시 로그인한다.
                     last_err = e
-                    if attempt >= attempts:
+                    if attempt >= min(attempts, 2):
                         break
-                    _LOGGER.info(
-                        f"Request failed ({type(e).__name__}: {e}). "
-                        f"Resetting session and re-login (attempt {attempt}/{retry})..."
-                    )
+                    _LOGGER.info(f"Session looks expired ({e}). Re-login once and retry...")
                     await self.close()
                     self._create_session()
                     try:
@@ -156,6 +139,9 @@ class DhLotteryClient:
                         raise DhLotteryLoginError(
                             f"[ERROR] Re-login failed during retry: {login_err}"
                         ) from login_err
+                except DhLotteryError:
+                    # 시간 초과·네트워크 오류: 로그인을 반복하지 않고 다음 주기에 다시 시도한다.
+                    raise
                 except Exception as ex:
                     raise DhLotteryError(
                         f"[ERROR] Login page fetch failed: {ex}"
@@ -164,32 +150,38 @@ class DhLotteryClient:
                 f"[ERROR] Login API failed after retries: {last_err}"
             )
 
-    async def async_login(self):
-        """로그인을 수행합니다."""
+    async def async_login(self, manual: bool = False):
+        """로그인을 수행합니다. manual=True 는 사용자가 직접 누른 재로그인(비밀번호 오류 잠금도 한 번 풀어 시도)."""
+        reason = self.login_guard.block_reason(manual=manual)
+        if reason:
+            self.logged_in = False
+            raise DhLotteryLoginError(reason)
+        self.login_guard.record_attempt()
         _LOGGER.info("Starting login process...")
-        
+
         if not self.session or self.session.closed:
             self._create_session()
 
         try:
-            # 브라우저와 동일한 로그인 진입: 메인/로그인 페이지를 먼저 방문하여
-            # 통합 로그인 세션을 확보한다(el 연금복권 서버 인증에 필요).
-            for warm_url in (
-                f"{DH_LOTTERY_URL}/",
-                f"{DH_LOTTERY_URL}/user.do?method=login",
+            # 브라우저와 동일한 로그인 진입: 메인 → 로그인 화면 순서로 페이지를 연다
+            # (통합 로그인 세션 확보, el 연금복권 서버 인증에 필요).
+            for warm_url, warm_headers in (
+                (f"{DH_LOTTERY_URL}/", H.nav_headers(None, user_click=False)),
+                (f"{DH_LOTTERY_URL}/user.do?method=login", H.nav_headers(f"{DH_LOTTERY_URL}/")),
             ):
                 try:
-                    async with self.session.get(warm_url) as _warm:
+                    async with self.session.get(warm_url, headers=warm_headers) as _warm:
                         await _warm.read()
                 except Exception as _ex:  # noqa: BLE001
                     _LOGGER.debug(f"Login warm-up {warm_url} failed (continuing): {_ex}")
 
             # RSA 키 획득
             await self._async_set_select_rsa_module()
-            
+
             # Login POST 요청 (응답 body 를 끝까지 읽어 커넥션 풀에 반환)
             async with self.session.post(
                 url=f"{DH_LOTTERY_URL}/login/securityLoginCheck.do",
+                headers=H.form_post_headers(DH_LOTTERY_URL, f"{DH_LOTTERY_URL}/login"),
                 data={
                     "userId": self._rsa_key.encrypt(self.username),
                     "userPswdEncn": self._rsa_key.encrypt(self._password),
@@ -216,6 +208,7 @@ class DhLotteryClient:
             is_password_expiry_notice = 'ExpryPswdNoti' in final_url
             if status == 200 and (is_login_success or is_password_expiry_notice):
                 self.logged_in = True
+                self.login_guard.record_success()
                 if is_password_expiry_notice:
                     _LOGGER.warning(
                         "Logged in, but DH Lottery requests a password change "
@@ -234,10 +227,12 @@ class DhLotteryClient:
             if response_text:
                 _LOGGER.debug(f"Login response body (head): {response_text[:200]}")
 
+            self.login_guard.record_credential_failure()
             raise DhLotteryLoginError(
-                "Login failed. (Invalid response or too many attempts.)"
+                "동행복권 로그인에 실패했습니다. 아이디·비밀번호를 확인하세요"
+                " (동행복권 사이트에서 직접 로그인되는지도 확인해 보세요)."
             )
-            
+
         except DhLotteryError:
             raise
         except Exception as ex:
@@ -260,6 +255,7 @@ class DhLotteryClient:
                 DH_MAIN_PAGE_NORMAL,
                 params=DH_MAIN_PARAMS_NORMAL,
                 allow_redirects=True,
+                headers=H.nav_headers(f"{DH_LOTTERY_URL}/login", user_click=False),
             ) as resp:
                 await resp.read()
                 final_url = str(resp.url)
@@ -271,6 +267,7 @@ class DhLotteryClient:
                     DH_MAIN_PAGE_NORMAL,
                     params=DH_MAIN_PARAMS_NORMAL,
                     allow_redirects=False,
+                    headers=H.nav_headers(f"{DH_LOTTERY_URL}/", user_click=False),
                 ) as resp2:
                     await resp2.read()
                     status = resp2.status
@@ -300,6 +297,7 @@ class DhLotteryClient:
             # 먼저 API 엔드포인트 시도
             resp = await self.session.get(
                 url=f"{DH_LOTTERY_URL}/login/selectRsaModulus.do",
+                headers=H.xhr_headers(f"{DH_LOTTERY_URL}/login"),
             )
             result = await resp.json()
             data = result.get("data")
@@ -311,17 +309,17 @@ class DhLotteryClient:
                 return
         except Exception as e:
             _LOGGER.warning(f"API RSA key fetch failed: {e}, trying login page")
-        
+
         # API failed 시 Login page서 RSA 키 파싱
         try:
             import re
-            resp = await self.session.get(url=f"{DH_LOTTERY_URL}/login")
+            resp = await self.session.get(url=f"{DH_LOTTERY_URL}/login", headers=H.nav_headers(f"{DH_LOTTERY_URL}/"))
             html = await resp.text()
-            
+
             # HTML에서 rsaModulus와 publicExponent 추출
             modulus_match = re.search(r"var\s+rsaModulus\s*=\s*'([a-fA-F0-9]+)'", html)
             exponent_match = re.search(r"var\s+publicExponent\s*=\s*'([a-fA-F0-9]+)'", html)
-            
+
             if modulus_match and exponent_match:
                 self._rsa_key.set_public(
                     modulus_match.group(1),
@@ -344,7 +342,7 @@ class DhLotteryClient:
         try:
             current_time = int(datetime.datetime.now().timestamp() * 1000)
             user_result = await self.async_get_with_login(
-                "mypage/selectUserMndp.do", 
+                "mypage/selectUserMndp.do",
                 params={"_": current_time}
             )
 
@@ -370,7 +368,7 @@ class DhLotteryClient:
             )
             prchs_lmt_info = home_result.get("prchsLmtInfo", {})
             wly_prchs_acml_amt = prchs_lmt_info.get("wlyPrchsAcmlAmt", 0)
-            
+
             return DhLotteryBalanceData(
                 deposit=total_amt,
                 purchase_available=crnt_entrs_amt,

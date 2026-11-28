@@ -59,8 +59,10 @@ class Session:
     def __init__(self, order_behaviours):
         self.order_behaviours = list(order_behaviours)
         self.orders = 0
+        self.headers = []
 
-    async def post(self, url, data=None, timeout=None):
+    async def post(self, url, data=None, timeout=None, headers=None):
+        self.headers.append(headers)
         if "egovUserReadySocket" in url:
             return Resp()
         self.orders += 1
@@ -124,11 +126,15 @@ conn_err = aiohttp.ClientConnectorError(SimpleNamespace(ssl=None, host="x", port
 r, e, n = run([conn_err, Resp(OK)])
 check(e is None and n == 2, f"연결 실패 뒤 재시도해서 성공 (주문 시도 {n}, 오류 {e})")
 r, e, n = run([conn_err, conn_err])
-check(n == 2 and e is not None and "cannot reach server" in str(e), "두 번 다 연결 실패면 중단")
+check(n == 2 and e is not None and "연결하지 못해" in str(e) and "결제 없음" in str(e), "두 번 다 연결 실패면 중단(결제 없음 안내)")
 
 print("[정상·거절]")
 r, e, n = run([Resp(OK)])
 check(e is None and n == 1, "정상 구매 1번")
+import dh_http as H  # noqa: E402
+lotto_h, sess_h = make([Resp(OK)])
+asyncio.run(lotto_h.async_buy(slots, max_games=1))
+check(sess_h.headers and all(h is H.PURCHASE_HEADERS for h in sess_h.headers), "구매 요청은 실제 구매로 검증된 헤더 그대로")
 r, e, n = run([Resp({"result": {"resultCode": "-1", "resultMsg": "한도 초과"}})])
 check(n == 1 and e is not None and "한도 초과" in str(e), "서버가 거절하면 재시도 안 함")
 
@@ -143,7 +149,7 @@ class SatNight(datetime.datetime):
 
 L.datetime.datetime = SatNight
 r, e, n = run([Resp(OK)])
-check(n == 0 and e is not None and "Saturday" in str(e), "토요일 20:00 이후 주문 안 보냄")
+check(n == 0 and e is not None and "20:00에 마감" in str(e), "토요일 20:00 이후 주문 안 보냄(한국어 안내)")
 
 print(f"\n{PASS} passed, {FAIL} failed")
 sys.exit(1 if FAIL else 0)
