@@ -157,6 +157,8 @@ _hdr = _page[_page.index("<header>"):_page.index("</header>")]
 check('id="btn-settings"' in _hdr and "btn-lang" not in _hdr and "btn-reload" not in _hdr and "btn-theme" not in _hdr,
       "상단은 ⚙️ 설정 버튼 하나(새로고침·테마·언어·이름 바꾸기는 설정 안으로)")
 check('prefs.hero_title || (t("heroTitle") + " 🏆")' in _page and 'setPref("hero_title"' in _page, "배너 제목을 설정에서 바꾸면 화면에 반영")
+check("__VERSION__" not in _hdr.replace("logo.webp?v=__VERSION__", "") and '"LotTo v" + APP_VER' in _page,
+      "상단에 앱 버전을 보이지 않음(설정 맨 아래에만)")
 check(D.normalize_prefs({"default_account": "account_2"})["default_account"] == "account_2", "기본 계정 별칭")
 for bad in ("sampleid01", "account_", "account_x", "account_1234567", 5):
     check(D.normalize_prefs({"default_account": bad})["default_account"] == "", f"기본 계정 거부 {bad!r}")

@@ -115,7 +115,7 @@ header { position: sticky; top: 0; z-index: 10; background: color-mix(in srgb, v
 .bar { max-width: 1240px; margin: 0 auto; padding: 10px 16px; display: flex; flex-wrap: wrap; align-items: center; gap: 10px; }
 .brand { display: flex; align-items: center; gap: 10px; font-weight: 800; font-size: 17px; letter-spacing: -.01em; }
 .logo { width: 32px; height: 32px; border-radius: 10px; background: var(--hero); display: grid; place-items: center; font-size: 17px; }
-.ver { color: var(--muted); font-size: 12px; font-weight: 500; }
+.ver-line { text-align: right; margin-top: 12px; font-size: 12px; }
 .tabs { display: flex; gap: 6px; flex-wrap: wrap; }
 .tab { border: 1px solid var(--line); background: var(--chip); border-radius: 999px; padding: 5px 12px; cursor: pointer; }
 .tab[aria-selected="true"] { background: var(--accent); color: var(--accent-ink); border-color: var(--accent); }
@@ -462,7 +462,7 @@ footer { color: var(--muted); font-size: 12px; text-align: center; padding: 22px
 </head>
 <body>
 <header><div class="bar">
-  <div class="brand"><img class="logo-img" src="static/img/logo.webp?v=__VERSION__" alt="" width="34" height="34"><span>LotTo</span><span class="ver">v__VERSION__</span></div>
+  <div class="brand"><img class="logo-img" src="static/img/logo.webp?v=__VERSION__" alt="" width="34" height="34"><span>LotTo</span></div>
   <div class="tabs" id="tabs" role="tablist"></div>
   <span class="spacer"></span>
   <button class="tool" id="btn-settings" type="button" aria-haspopup="dialog"><span aria-hidden="true">⚙️</span><span id="settings-label"></span></button>
@@ -490,6 +490,7 @@ footer { color: var(--muted); font-size: 12px; text-align: center; padding: 22px
 (function () {
   "use strict";
   var CSRF = document.querySelector('meta[name="dhl-csrf"]').getAttribute("content");
+  var APP_VER = "__VERSION__";
   var root = document.documentElement;
 
   // ------------------------------------------------------------ i18n
@@ -1848,6 +1849,8 @@ footer { color: var(--muted); font-size: 12px; text-align: center; padding: 22px
         hero_title: "", lucky_message: "", default_account: "", hidden_cards: [] };
       setPref("card_order", DEFAULT_ORDER.slice());
     } })]));
+    // 버전은 상단 대신 설정 맨 아래에(문제 신고할 때 확인용)
+    d.appendChild(h("div", { cls: "hint ver-line", text: "LotTo v" + APP_VER }));
     d.scrollTop = scroll;
   }
 
