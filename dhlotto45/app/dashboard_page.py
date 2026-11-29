@@ -119,6 +119,8 @@ header { position: sticky; top: 0; z-index: 10; background: color-mix(in srgb, v
 .tabs { display: flex; gap: 6px; flex-wrap: wrap; }
 .tab { border: 1px solid var(--line); background: var(--chip); border-radius: 999px; padding: 5px 12px; cursor: pointer; }
 .tab[aria-selected="true"] { background: var(--accent); color: var(--accent-ink); border-color: var(--accent); }
+.tab.rename { background: transparent; border-style: dashed; color: var(--muted); }
+#m-body input { width: 100%; box-sizing: border-box; font-size: 16px; background: var(--card); border: 1px solid var(--line); border-radius: 10px; padding: 8px 10px; margin-bottom: 8px; }
 .spacer { flex: 1; }
 .tool { border: 1px solid var(--line); background: var(--card); border-radius: 10px; padding: 6px 11px; cursor: pointer; display: inline-flex; gap: 6px; align-items: center; }
 .tool .sw { width: 14px; height: 14px; border-radius: 50%; border: 1px solid var(--line); }
@@ -550,6 +552,9 @@ footer { color: var(--muted); font-size: 12px; text-align: center; padding: 22px
       exportCsv: "⬇ CSV 내보내기", exportJson: "⬇ 백업(JSON)", importJson: "⬆ 백업 가져오기", importOk: "가져오기 완료: 추가 ", importSkip: "건, 건너뜀 ", importFail: "가져오기 실패: ",
       exportFail: "내보내기 실패: ", qTop: "맨 위로",
       mqttDown: "📡 MQTT 브로커에 연결되지 않아 HA 센서·버튼이 갱신되지 않아요",
+      rename: "이름 바꾸기", renameTitle: "계정 이름 바꾸기", renameSave: "저장", renamePh: "예: 아빠, 엄마 (최대 12자)",
+      renameHint: "대시보드·알림·캘린더에 이 이름으로 보입니다. 비우고 저장하면 {d} 로 돌아갑니다. 실제 동행복권 아이디는 쓸 수 없어요. HA 이벤트의 account 값과 로그·진단 정보는 계속 {d} 로 남아 기존 자동화에는 영향이 없습니다.",
+      renameOk: "이름을 바꿨어요",
       starting: "⏳ 애드온을 시작하는 중입니다 — 동행복권 로그인이 끝나면 최신 정보로 바뀝니다(보통 1분 안). 지금 보이는 값은 재시작 전 마지막 값입니다.",
       mqttHow: "Mosquitto broker 애드온이 실행 중인지 확인하세요. 애드온 구성의 MQTT 아이디·비밀번호를 비워 두면 Mosquitto 가 이 애드온 전용 계정을 자동으로 줍니다. 연결되면 센서·버튼이 자동으로 다시 만들어지고, 이 화면의 구매는 MQTT 와 상관없이 됩니다.", expand: "펼치기", collapse: "접기",
       foldLotto: "✍️ 번호 직접 고르기 (수동·반자동)", foldPension: "✍️ 조·번호 직접 고르기 (수동)", foldSchedule: "➕ 일정 추가", foldNotify: "🔔 알림 설정",
@@ -658,6 +663,9 @@ footer { color: var(--muted); font-size: 12px; text-align: center; padding: 22px
       exportCsv: "⬇ Export CSV", exportJson: "⬇ Backup (JSON)", importJson: "⬆ Import backup", importOk: "Imported: added ", importSkip: ", skipped ", importFail: "Import failed: ",
       exportFail: "Export failed: ", qTop: "Top",
       mqttDown: "📡 Not connected to the MQTT broker, so HA sensors and buttons are not updating",
+      rename: "Rename", renameTitle: "Rename account", renameSave: "Save", renamePh: "e.g. Dad, Mom (max 12 chars)",
+      renameHint: "This name appears on the dashboard, notifications and calendar. Save it empty to go back to {d}. Your real DH Lottery ID is not allowed. HA event 'account' values, logs and diagnostics stay {d}, so existing automations keep working.",
+      renameOk: "Name updated",
       starting: "⏳ The add-on is starting — values refresh once the DH Lottery sign-in finishes (usually within a minute). What you see now is from before the restart.",
       mqttHow: "Check that the Mosquitto broker add-on is running. Leave the MQTT username/password empty in the add-on configuration and Mosquitto gives this add-on its own account automatically. Sensors and buttons are recreated once connected; buying from this page works without MQTT.", expand: "Expand", collapse: "Collapse",
       foldLotto: "✍️ Pick numbers (manual / semi-auto)", foldPension: "✍️ Pick group & number (manual)", foldSchedule: "➕ Add schedule", foldNotify: "🔔 Notification settings",
@@ -1607,6 +1615,8 @@ footer { color: var(--muted); font-size: 12px; text-align: center; padding: 22px
         onclick: function () { current = a.id; render(); } }, [h("span", { cls: "dot " + (a.logged_in ? "on" : "off") }), a.label]));
     });
     var acc = currentAcc();
+    tabs.appendChild(h("button", { cls: "tab rename", type: "button", text: "✏️ " + t("rename"), title: t("renameTitle"),
+      "aria-label": t("renameTitle") + " (" + acc.label + ")", onclick: function () { renameAccount(acc); } }));
     renderHero(acc);
     renderCelebrate(acc);
     if (data.starting) notes.appendChild(h("div", { cls: "notice", text: t("starting") }));
@@ -1662,6 +1672,16 @@ footer { color: var(--muted); font-size: 12px; text-align: center; padding: 22px
     ok.textContent = okText; cancel.textContent = t("cancel"); cancel.hidden = !!hideCancel; modalOk = onOk || null;
     document.getElementById("modal").classList.add("show");
     (hideCancel ? ok : cancel).focus();
+  }
+  function renameAccount(acc) {
+    var def = acc.default_label || acc.label;
+    var inp = h("input", { type: "text", maxlength: "12", value: acc.label === def ? "" : acc.label, placeholder: t("renamePh"),
+      "aria-label": t("renameTitle"), autocomplete: "off" });
+    openModal(t("renameTitle") + " · " + def, [inp, h("div", { cls: "hint", text: t("renameHint").split("{d}").join(def) })], t("renameSave"), function () {
+      var c = {}; c[acc.id] = inp.value.trim();
+      saveSettings({ account_names: c }, function (ok) { if (ok) { toast(t("renameOk"), "ok"); load(); loadInsights().then(render); } });
+    });
+    setTimeout(function () { inp.focus(); }, 0);
   }
   function closeModal() { document.getElementById("modal").classList.remove("show"); modalOk = null; }
   function modalConfirm() { var cb = modalOk; closeModal(); if (cb) cb(); }

@@ -1,6 +1,6 @@
 # -*- coding: utf-8 -*-
 """
-Lotto 45 Add-on Main Application v2.15.0
+Lotto 45 Add-on Main Application v2.16.0
 Home Assistant Add-on for DH Lottery 6/45
 v2.0.8 - Session keep-alive fix + retry path overhaul (full session reset on any error)
 """
@@ -118,7 +118,7 @@ class AccountData:
         # 대시보드에서 실행한 마지막 구매 작업 상태
         self.last_action: Optional[dict] = None
 
-APP_VERSION = "2.15.0"
+APP_VERSION = "2.16.0"
 FIXED_UPDATE_INTERVAL = 3600  # 센서 갱신 주기(초). v2.6.2 부터 설정 옵션 제거
 
 # Configuration variables
@@ -2364,15 +2364,33 @@ _DASHBOARD_EXCLUDED_SENSORS = {"pension720_manual_diag"}
 _dashboard_tasks: set = set()  # 실행 중 구매 작업 참조 보관(GC 방지)
 
 
-def _aliases() -> dict:
+def _stable_aliases() -> dict:
+    """고정 이름 {username: (account_N, Account_N)}. 로그·진단 정보·/health·HA 이벤트의 account 값에 쓴다
+    (사용자가 이름을 바꿔도 기존 자동화·공유한 로그가 그대로 맞도록)."""
     return account_aliases(list(accounts.keys()))
 
 
-def _alias_text(value):
-    """밖으로 내보내는 문자열에서 실제 아이디(와 일부만 가린 표기)를 Account_N 으로 바꾼다."""
+def _aliases() -> dict:
+    """화면·알림·캘린더에 보이는 이름. 대시보드에서 바꾼 이름이 있으면 그것, 없으면 Account_N."""
+    base = _stable_aliases()
+    try:
+        names = _load_settings()["account_names"]
+    except Exception:  # noqa: BLE001
+        names = {}
+    return {u: (aid, names.get(aid) or label) for u, (aid, label) in base.items()}
+
+
+def _name_has_username(name: str) -> bool:
+    """표시 이름에 실제 아이디가 들어 있는지(아이디를 숨기려는 기능이므로 막는다)."""
+    low = str(name or "").lower()
+    return any(len(u) >= 3 and u.lower() in low for u in configured_usernames(config["accounts"], MAX_ACCOUNTS))
+
+
+def _alias_text(value, stable: bool = False):
+    """밖으로 내보내는 문자열에서 실제 아이디(와 일부만 가린 표기)를 표시 이름(stable=True 면 Account_N)으로 바꾼다."""
     if not isinstance(value, str) or not value:
         return value
-    for u, (_aid, label) in _aliases().items():
+    for u, (_aid, label) in (_stable_aliases() if stable else _aliases()).items():
         if len(u) >= 4:
             value = value.replace(u, label)
             m = mask_username(u)
@@ -2444,6 +2462,7 @@ async def api_dashboard(request: Request):
         out.append({
             "id": aid,
             "label": label,
+            "default_label": _stable_aliases()[username][1],
             "enabled": account.enabled,
             "logged_in": bool(account.client and getattr(account.client, "logged_in", False)),
             "cooldown_remaining": round(purchase_guard.get_remaining_cooldown(username), 1),
@@ -3151,13 +3170,22 @@ async def notify_user(title: str, message: str, tag: str = "dhlotto45") -> bool:
     return ok
 
 
+def _event_account(label: str) -> dict:
+    """이벤트의 계정 필드. account 는 고정 이름(Account_N, 기존 자동화가 그대로 동작), name 은 표시 이름."""
+    stable = _stable_aliases()
+    for u, (_aid, lb) in _aliases().items():
+        if lb == label:
+            return {"account": stable[u][1], "name": lb}
+    return {"account": label, "name": label}
+
+
 async def fire_event(event_type: str, data: dict) -> None:
     """자동화용 HA 이벤트. 계정은 별칭(Account_N)만 담는다."""
     await _ha_post(f"events/{event_type}", data)
 
 
 async def _notify_win(label: str, item: dict) -> None:
-    await fire_event("dhlotto45_win", {"account": label, "game": item["game"], "round": item["round"],
+    await fire_event("dhlotto45_win", {**_event_account(label), "game": item["game"], "round": item["round"],
                                        "result": item["info"], "amount": item["amount"]})
     if _load_settings()["notify"]["win"]:
         title, msg = FT.win_message(label, item)
@@ -3177,14 +3205,14 @@ async def _check_low_deposit(aid: str, label: str, balance) -> None:
     st[key] = today
     _save_state()
     bal = int(float(balance))
-    await fire_event("dhlotto45_low_deposit", {"account": label, "balance": bal, "threshold": thr})
+    await fire_event("dhlotto45_low_deposit", {**_event_account(label), "balance": bal, "threshold": thr})
     await notify_user(f"💸 예치금 부족 ({label})",
                       f"예치금 {bal:,}원 — 알림 기준 {thr:,}원보다 적습니다. 구매 전에 충전하세요.",
                       f"dhlotto45_low_{aid}")
 
 
 async def _after_purchase(acc_label: str, action: str, label: str, status: str, message: str, source: str) -> None:
-    await fire_event("dhlotto45_purchase", {"account": acc_label, "action": action, "label": label,
+    await fire_event("dhlotto45_purchase", {**_event_account(acc_label), "action": action, "label": label,
                                             "status": status, "message": message[:200], "source": source})
     if _load_settings()["notify"]["purchase"]:
         title, msg = FT.purchase_message(acc_label, label, status, message[:200], source)
@@ -3541,6 +3569,9 @@ async def api_put_settings(request: Request):
     _require_ingress(request)
     _require_csrf(request)
     change = await _read_json_body(request, FT.SETTINGS_MAX_BODY)
+    names = change.get("account_names") if isinstance(change, dict) else None
+    if isinstance(names, dict) and any(_name_has_username(v) for v in names.values() if isinstance(v, str)):
+        raise HTTPException(status_code=400, detail="실제 동행복권 아이디는 이름으로 쓸 수 없습니다(아이디를 숨기기 위한 기능입니다).")
     async with _feature_lock:
         before = _load_settings()
         settings = FT.merge_settings(before, change)
@@ -3549,7 +3580,7 @@ async def api_put_settings(request: Request):
         except OSError as e:
             logger.error(f"[FEAT] 설정 저장 실패: {e}")
             raise HTTPException(status_code=500, detail="설정을 저장하지 못했습니다.")
-    if before["auto_buy"] != settings["auto_buy"]:
+    if before["auto_buy"] != settings["auto_buy"] or before["account_names"] != settings["account_names"]:
         _spawn(_nudge_ha_calendar())
     if before["auto_buy"]["enabled"] != settings["auto_buy"]["enabled"]:
         ha_user = request.headers.get("X-Remote-User-Name") or "?"
@@ -3661,7 +3692,7 @@ async def _build_diagnostics() -> str:
     s = _load_settings()
     lines.append(f"- 정기 자동 구매: {'켜짐' if s['auto_buy']['enabled'] else '꺼짐'} · 일정 {len(s['auto_buy']['schedules'])}개"
                  f" · 즐겨찾기 {len(s['favorites'])}개 · 추가 알림 서비스 {'있음' if s['notify']['service'] else '없음'}")
-    aliases = _aliases()
+    aliases = _stable_aliases()  # 진단 정보는 이슈에 붙여 공유하므로 사용자 지정 이름(실명일 수 있음) 대신 Account_N
     for username, account in accounts.items():
         _aid, label = aliases[username]
         c = account.sensor_cache
@@ -3683,7 +3714,7 @@ async def _build_diagnostics() -> str:
     lines.append("")
     lines.append("--- 최근 로그 ---")
     lines.extend(_ring_log.tail(150))
-    return FT.scrub_text(_alias_text("\n".join(lines)))
+    return FT.scrub_text(_alias_text("\n".join(lines), stable=True))
 
 
 @app.get("/api/diagnostics")
@@ -3705,7 +3736,7 @@ async def health(request: Request):
     accounts_status = {}
     logged_in_count = 0
 
-    aliases = _aliases()
+    aliases = _stable_aliases()  # 인증 없이 열리는 주소라 사용자 지정 이름은 내보내지 않음
     for username, account in accounts.items():
         is_logged_in = bool(account.client and getattr(account.client, "logged_in", False))
         if is_logged_in:
@@ -3740,7 +3771,7 @@ async def health(request: Request):
 async def list_accounts():
     """List accounts"""
     result = []
-    aliases = _aliases()
+    aliases = _stable_aliases()  # 인증 없이 열리는 주소라 사용자 지정 이름은 내보내지 않음
     for username, account in accounts.items():
         result.append({
             "account": aliases[username][1],  # 실제 아이디 대신 Account_N

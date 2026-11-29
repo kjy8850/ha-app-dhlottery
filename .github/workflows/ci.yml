@@ -44,6 +44,7 @@ jobs:
           python dhlotto45/tests/test_insights.py
           python dhlotto45/tests/test_traffic.py
           python dhlotto45/tests/test_restart.py
+          python dhlotto45/tests/test_names.py
 
       # 휴대폰·태블릿·PC 폭 화면 점검(헤드리스 Chrome, 러너에 기본 설치됨)
       - name: UI layout test

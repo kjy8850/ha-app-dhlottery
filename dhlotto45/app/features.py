@@ -127,6 +127,29 @@ def normalize_schedule(raw) -> dict | None:
     }
 
 
+ACCOUNT_NAME_MAX = 12
+_ACC_KEY_RE = re.compile(r"^account_[1-9]$")
+_DEFAULT_LABEL_RE = re.compile(r"^account[_ ]?\d+$", re.IGNORECASE)
+
+
+def normalize_account_names(raw) -> dict:
+    """계정 표시 이름 {account_N: 이름}. 비우면 기본 이름(Account_N)으로 돌아간다.
+
+    다른 계정의 기본 이름(Account_2 등)처럼 보이는 이름과 중복 이름은 버린다(헷갈림 방지).
+    실제 아이디가 들어갔는지는 아이디를 아는 main 에서 따로 막는다.
+    """
+    out, seen = {}, set()
+    for key in sorted((raw if isinstance(raw, dict) else {}).keys()):
+        if not isinstance(key, str) or not _ACC_KEY_RE.match(key):
+            continue
+        name = _clean_text(raw.get(key), ACCOUNT_NAME_MAX)
+        if not name or _DEFAULT_LABEL_RE.match(name) or name.lower() in seen:
+            continue
+        seen.add(name.lower())
+        out[key] = name
+    return out
+
+
 def normalize_settings(raw) -> dict:
     """저장/응답용 설정 정규화. 알 수 없는 키는 버리고 잘못된 값은 기본값/제외."""
     p = raw if isinstance(raw, dict) else {}
@@ -158,7 +181,8 @@ def normalize_settings(raw) -> dict:
     budget = {"monthly": IN.normalize_budget(b_in.get("monthly"))}
     h_in = p.get("household") if isinstance(p.get("household"), dict) else {}
     household = {"enabled": h_in.get("enabled") is True}
-    return {"notify": notify, "favorites": favorites, "auto_buy": auto_buy, "budget": budget, "household": household}
+    return {"notify": notify, "favorites": favorites, "auto_buy": auto_buy, "budget": budget, "household": household,
+            "account_names": normalize_account_names(p.get("account_names"))}
 
 
 def merge_settings(current, change) -> dict:
@@ -174,6 +198,8 @@ def merge_settings(current, change) -> dict:
         for key in ("budget", "household"):
             if isinstance(change.get(key), dict):
                 base[key].update(change[key])
+        if isinstance(change.get("account_names"), dict):
+            base["account_names"].update(change["account_names"])  # 빈 값은 정규화에서 지워짐(기본 이름)
     return normalize_settings(base)
 
 
