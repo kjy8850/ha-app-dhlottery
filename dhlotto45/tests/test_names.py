@@ -144,6 +144,41 @@ code, body = put({"account_names": {"account_1": ""}})
 check(code == 200 and body["account_names"] == {"account_2": "엄마"} and M._aliases()["sampleid01"][1] == "Account_1",
       "비우면 Account_1 로 돌아감")
 
+# ------------------------------------------------ 3-1. 설정은 바뀌었을 때만 다시 읽음
+print("[설정 읽기 횟수]")
+reads = {"n": 0}
+_orig_read = M._read_json
+
+
+def counting_read(name, default):
+    if name == F.SETTINGS_FILE:
+        reads["n"] += 1
+    return _orig_read(name, default)
+
+
+M._read_json = counting_read
+for a in M.accounts.values():
+    for i in range(80):
+        a.sensor_cache[f"s{i}"] = {"state": f"v{i}", "attributes": {}, "ts": 1}
+
+
+class DashReq:
+    headers = {"X-Remote-User-Name": "x"}
+    client = type("C", (), {"host": "172.30.32.2"})()
+
+
+asyncio.run(M.api_dashboard(DashReq()))
+check(reads["n"] <= 1, f"대시보드 한 번 열 때 설정 파일은 최대 1번만 읽음 ({reads['n']}번, 예전 161번)")
+reads["n"] = 0
+asyncio.run(M.api_dashboard(DashReq()))
+check(reads["n"] == 0, "바뀌지 않았으면 다시 읽지 않음")
+code, _ = put({"account_names": {"account_2": "할머니"}})
+check(code == 200 and M._aliases()["sampleid02"][1] == "할머니", "저장하면 바로 새 이름(기억 비움)")
+cfg = M._load_settings()
+cfg["account_names"]["account_2"] = "변조"
+check(M._aliases()["sampleid02"][1] == "할머니", "돌려받은 설정을 바꿔도 기억한 값은 그대로(복사본)")
+M._read_json = _orig_read
+
 # ------------------------------------------------ 4. 화면
 print("[화면]")
 page = open(os.path.join(HERE, "..", "app", "dashboard_page.py"), encoding="utf-8").read()

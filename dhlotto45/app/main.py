@@ -1,6 +1,6 @@
 # -*- coding: utf-8 -*-
 """
-Lotto 45 Add-on Main Application v2.18.2
+Lotto 45 Add-on Main Application v2.18.3
 Home Assistant Add-on for DH Lottery 6/45
 v2.0.8 - Session keep-alive fix + retry path overhaul (full session reset on any error)
 """
@@ -118,7 +118,7 @@ class AccountData:
         # 대시보드에서 실행한 마지막 구매 작업 상태
         self.last_action: Optional[dict] = None
 
-APP_VERSION = "2.18.2"
+APP_VERSION = "2.18.3"
 FIXED_UPDATE_INTERVAL = 3600  # 센서 갱신 주기(초). v2.6.2 부터 설정 옵션 제거
 
 # Configuration variables
@@ -2976,6 +2976,8 @@ def _write_json(name: str, obj) -> None:
         except OSError:
             pass
     os.replace(tmp, path)
+    if name == FT.SETTINGS_FILE:
+        _settings_cache["key"] = None  # 다음에 새로 읽게
     try:  # 디렉터리 항목까지 기록(리눅스). 지원하지 않는 OS 는 건너뜀
         fd = os.open(DATA_DIR, os.O_RDONLY)
         try:
@@ -2986,8 +2988,25 @@ def _write_json(name: str, obj) -> None:
         pass
 
 
+_settings_cache: dict = {"key": None, "val": None}
+
+
 def _load_settings() -> dict:
-    return FT.normalize_settings(_read_json(FT.SETTINGS_FILE, {}))
+    """대시보드 설정. 파일이 바뀌었을 때만 다시 읽는다(화면 한 번에 계정 이름 확인이 수백 번 일어나므로).
+
+    애드온 안에서 저장하면 _write_json 이 기억을 지우고, 밖에서 파일을 고쳐도 수정 시각·크기로 알아챈다.
+    돌려주는 값은 복사본이라 호출한 쪽이 바꿔도 기억한 값은 그대로다.
+    """
+    import copy
+    try:
+        stt = os.stat(_data_path(FT.SETTINGS_FILE))
+        key = (stt.st_mtime_ns, stt.st_size)
+    except OSError:
+        key = None
+    if key is None or _settings_cache["key"] != key:
+        _settings_cache["val"] = FT.normalize_settings(_read_json(FT.SETTINGS_FILE, {}))
+        _settings_cache["key"] = key
+    return copy.deepcopy(_settings_cache["val"])
 
 
 def _get_ledger() -> "FT.Ledger":
