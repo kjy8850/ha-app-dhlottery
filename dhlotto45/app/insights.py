@@ -7,7 +7,6 @@ insights.py (v2.12.0)
 - 당첨금 수령 도우미: 회차 → 추첨일 → 지급기한(추첨일 + 1년, 휴무일이면 다음 영업일) D-day, 등수별 수령 방법, 리마인더
 - 번호 공정성 검정: 카이제곱 적합도 검정(번호 쏠림이 우연 범위인지)
 - 주간 리포트·토요일 마감 알림 문구
-- 가계부(kr_ledger_kit) 연동 묶음
 - 캘린더(.ics) 만들기: 추첨·판매 마감·정기 구매·수령 기한
 """
 
@@ -442,36 +441,6 @@ def in_window(now: datetime, weekday: int | None, hh: int, mm: int = 0, minutes:
         return False
     start = now.replace(hour=hh, minute=mm, second=0, microsecond=0)
     return start <= now < start + timedelta(minutes=minutes)
-
-
-# ---------------------------------------------------------------- household ledger (kr_ledger_kit)
-def household_payloads(items, labels: dict, today: date) -> list:
-    """새 원장 항목 → kr_ledger.add_transaction 호출 데이터. 회차·계정·종류별로 묶고, 최근 회차만(과거 기록 폭주 방지)."""
-    groups = {}
-    for it in items or []:
-        game, rnd, kind = it.get("game"), int(it.get("round") or 0), it.get("kind")
-        d = draw_date(game, rnd)
-        if d is None or d < today - timedelta(days=8) or kind not in ("buy", "win"):
-            continue
-        g = groups.setdefault((it.get("acct"), game, rnd, kind), {"amount": 0, "count": 0, "infos": []})
-        g["amount"] += int(it.get("amount") or 0)
-        g["count"] += 1
-        if kind == "win" and it.get("info"):
-            g["infos"].append(str(it["info"]))
-    out = []
-    for (aid, game, rnd, kind), g in sorted(groups.items(), key=lambda kv: str(kv[0])):
-        if g["amount"] <= 0:
-            continue
-        label = labels.get(aid, aid)
-        name = "로또 6/45" if game == "lotto" else "연금복권720+"
-        unit = "게임" if game == "lotto" else "매"
-        if kind == "buy":
-            memo = f"{name} {rnd}회 {g['count']}{unit} ({label})"
-        else:
-            memo = f"{name} {rnd}회 당첨 {', '.join(g['infos'][:5])} ({label})"
-        out.append({"amount": g["amount"], "kind": "expense" if kind == "buy" else "income",
-                    "merchant": "동행복권", "category": "복권", "memo": memo[:120], "account": label})
-    return out
 
 
 # ---------------------------------------------------------------- calendar feed auth

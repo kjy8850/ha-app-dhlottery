@@ -59,7 +59,6 @@ DEFAULT_SETTINGS = {
     "favorites": [],
     "auto_buy": {"enabled": False, "schedules": []},
     "budget": {"monthly": 0},        # 계정별 월 예산(원). 0 = 끄기
-    "household": {"enabled": False},  # kr_ledger_kit 가계부 자동 기록
 }
 
 
@@ -179,9 +178,7 @@ def normalize_settings(raw) -> dict:
     auto_buy = {"enabled": a_in.get("enabled") is True, "schedules": schedules}
     b_in = p.get("budget") if isinstance(p.get("budget"), dict) else {}
     budget = {"monthly": IN.normalize_budget(b_in.get("monthly"))}
-    h_in = p.get("household") if isinstance(p.get("household"), dict) else {}
-    household = {"enabled": h_in.get("enabled") is True}
-    return {"notify": notify, "favorites": favorites, "auto_buy": auto_buy, "budget": budget, "household": household,
+    return {"notify": notify, "favorites": favorites, "auto_buy": auto_buy, "budget": budget,
             "account_names": normalize_account_names(p.get("account_names"))}
 
 
@@ -195,9 +192,8 @@ def merge_settings(current, change) -> dict:
             base["favorites"] = change["favorites"]
         if isinstance(change.get("auto_buy"), dict):
             base["auto_buy"].update(change["auto_buy"])
-        for key in ("budget", "household"):
-            if isinstance(change.get(key), dict):
-                base[key].update(change[key])
+        if isinstance(change.get("budget"), dict):
+            base["budget"].update(change["budget"])
         if isinstance(change.get("account_names"), dict):
             base["account_names"].update(change["account_names"])  # 빈 값은 정규화에서 지워짐(기본 이름)
     return normalize_settings(base)

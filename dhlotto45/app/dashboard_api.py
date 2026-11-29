@@ -19,9 +19,9 @@ INGRESS_PROXY_IP = "172.30.32.2"
 CSRF_HEADER = "X-DHL-CSRF"
 
 LOTTO_ACTIONS = {
-    "lotto_auto_1": ("buy_auto_1", "로또 1게임 자동", 1000),
-    "lotto_auto_5": ("buy_auto_5", "로또 5게임 자동", 5000),
-    "lotto_manual": ("buy_manual", "로또 1게임 수동", 1000),
+    "lotto_auto_1": ("buy_auto_1", "로또 1매 자동", 1000),
+    "lotto_auto_5": ("buy_auto_5", "로또 5매 자동", 5000),
+    "lotto_manual": ("buy_manual", "로또 1매 수동", 1000),
 }
 PENSION_ACTIONS = {
     "pension_auto_1": (1, "연금복권 1매 자동", 1000),

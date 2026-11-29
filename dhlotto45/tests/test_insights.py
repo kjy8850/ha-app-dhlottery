@@ -134,11 +134,12 @@ check(I.normalize_budget(12345) == 12000 and I.normalize_budget(-5) == 0 and I.n
 # ------------------------------------------------ settings
 print("[설정]")
 d = F.normalize_settings(None)
-check(d["budget"] == {"monthly": 0} and d["household"] == {"enabled": False}, "새 설정 기본값")
+check(d["budget"] == {"monthly": 0} and "household" not in d, "새 설정 기본값(가계부 연동 없음)")
 check(d["notify"]["weekly_report"] is False and d["notify"]["deadline_reminder"] is False and d["notify"]["claim_reminder"] is True, "새 알림 기본값")
-m = F.merge_settings(d, {"budget": {"monthly": 30500, "x": 1}, "household": {"enabled": "yes"}, "notify": {"weekly_report": True}})
-check(m["budget"] == {"monthly": 30000} and m["household"]["enabled"] is False and m["notify"]["weekly_report"] is True, "부분 변경·정규화")
-check(F.merge_settings(m, {"household": {"enabled": True}})["budget"]["monthly"] == 30000, "다른 키는 유지")
+m = F.merge_settings(d, {"budget": {"monthly": 30500, "x": 1}, "household": {"enabled": True}, "notify": {"weekly_report": True}})
+check(m["budget"] == {"monthly": 30000} and "household" not in m and m["notify"]["weekly_report"] is True, "부분 변경·정규화(옛 가계부 키는 버림)")
+check(F.merge_settings({"household": {"enabled": True}, "budget": {"monthly": 30000}}, {})["budget"]["monthly"] == 30000 and
+      "household" not in F.merge_settings({"household": {"enabled": True}}, {}), "예전 설정 파일의 가계부 값은 지우고 다른 값은 유지")
 
 # ------------------------------------------------ claims
 print("[당첨금 수령 도우미]")
@@ -204,15 +205,8 @@ check(I.accounts_missing_lotto(rows, sch) == ["Account_1"], "자동 구매가 �
 sat = datetime(2026, 11, 28, 18, 30, tzinfo=KST)
 check(I.in_window(sat, 5, 18) and not I.in_window(sat, 6, 18) and not I.in_window(sat, 5, 19) and I.in_window(sat, None, 18, 0, 60), "시간 창")
 
-# ------------------------------------------------ household ledger
-print("[가계부 연동]")
-items = (buy("account_1", "lotto", 1253, 5) + buy("account_1", "pension", 344, 2) + buy("account_1", "lotto", 1100, 3)
-         + [win("account_1", "lotto", 1252, "5등", 5000), win("account_1", "pension", 343, "7등", 0)])
-pl = I.household_payloads(items, labels, today)
-kinds = sorted((p["kind"], p["amount"]) for p in pl)
-check(kinds == [("expense", 2000), ("expense", 5000), ("income", 5000)], f"회차별 묶음·옛 회차·0원 제외 ({kinds})")
-check(all(p["merchant"] == "동행복권" and p["category"] == "복권" and p["account"] == "Account_1" for p in pl), "가계부 필드")
-check(any("1253회 5게임" in p["memo"] for p in pl) and not any("sampleid" in p["memo"] for p in pl), "메모에 별칭만")
+# ------------------------------------------------ household ledger (v2.17.0 제거)
+check(not hasattr(I, "household_payloads"), "가계부(kr_ledger_kit) 연동 코드 제거")
 
 # ------------------------------------------------ calendar
 print("[캘린더]")
@@ -275,30 +269,10 @@ for fn in ("async def execute_pension_purchase", "async def execute_pension_manu
 check(src.count("        _note_spend(account, ") == 3, "세 구매 경로 모두 지출 대기분 기록")
 check("return _budget_block_reason(account, amount)" in src, "정기 자동 구매도 예산 확인")
 
-# household queue: disabled → nothing, enabled → one grouped call per round
-M._household_queue.clear()
-M._queue_household(buy("account_1", "lotto", 1253, 5))
-check(M._household_queue == [], "가계부 꺼져 있으면 쌓지 않음")
-M._write_json(F.SETTINGS_FILE, F.merge_settings(None, {"household": {"enabled": True}}))
-
-
-async def run_household():
-    orig = M.asyncio.sleep
-
-    async def no_sleep(_s):
-        return None
-    M.asyncio.sleep = no_sleep
-    try:
-        M._queue_household(buy("account_1", "lotto", 1253, 5))
-        await M._household_task
-    finally:
-        M.asyncio.sleep = orig
-
-
+# 가계부 연동 제거: 구매가 원장에 잡혀도 kr_ledger 로 보내지 않음
+check(not hasattr(M, "_queue_household") and "kr_ledger/add_transaction" not in src and "/api/household" not in src,
+      "구매·당첨을 가계부로 보내는 코드·API 없음")
 M.FT.now_kst = lambda: now
-asyncio.run(run_household())
-hh = [p for p in posts if p[0] == "services/kr_ledger/add_transaction"]
-check(len(hh) == 1 and hh[0][1]["amount"] == 5000 and hh[0][1]["kind"] == "expense", f"회차별 한 번에 기록 ({hh})")
 
 # insight tick: weekly report on Sunday 09:xx once; claim reminder once a day
 M._write_json(F.SETTINGS_FILE, F.merge_settings(None, {"notify": {"weekly_report": True, "claim_reminder": True}}))
@@ -385,6 +359,15 @@ src_main = open(os.path.join(HERE, "..", "app", "main.py"), encoding="utf-8").re
 check(src_main.count("_spawn(_nudge_ha_calendar())") == 2, "정기 구매 변경·새 당첨 때 HA 캘린더 바로 갱신")
 page = open(os.path.join(HERE, "..", "app", "dashboard_page.py"), encoding="utf-8").read()
 check("budget-edit" in page and "budgetSave" in page, "럭키 랩 카드에서 바로 월 예산 입력")
+check('auto1: "자동 1매", auto5: "자동 5매", manual1: "수동 1매"' in page and "hhLabel" not in page and "api/household" not in page,
+      "로또 버튼도 '매'로 통일, 가계부 스위치 없음")
+check('cls: "sect big", text: "🎱 "' in page and 'cls: "sect big", text: "🎟️ "' in page and ".sect.big { font-size: 17px" in page,
+      "구매하기의 로또 복권·연금 복권 제목을 크게")
+_pk = page[page.index('      var lottoFoldStart = body.length;'):page.index('foldTail(body, lottoFoldStart')]
+check(_pk.index('t("pkStep1")') < _pk.index("body.push(gridEl)") < _pk.index('t("pkStep2")') < _pk.index('t("pkBuy")') < _pk.index('h("summary", { text: t("pkTyped") })'),
+      "직접 고르기: ① 번호 고르기(번호판) → ② 확인하고 사기 → 글자 입력은 맨 아래 '고급'")
+check('id: "lotto-manual"' in _pk and "disabled: (!on && sel.length >= 6)" in _pk and "pk-slot" in _pk,
+      "고른 번호 칸(남은 칸은 '자동')·6개 넘게 못 고름·구매는 같은 입력칸 사용")
 _auto = page[page.index("function autoCard()"):]
 _auto = _auto[:_auto.index("return card(\"auto\"")]
 check("budget" not in _auto and "nBudgetHint" not in page and "⏰" not in page[page.index('budgetWhere: "'):page.index('budgetWhere: "') + 120],

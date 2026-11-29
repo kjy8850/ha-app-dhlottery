@@ -61,7 +61,7 @@ check(D.resolve_alias(["userA01"], "userA01") is None, "실제 아이디로는 �
 
 # ------------------------------------------------ actions
 print("[actions]")
-check(D.action_label("lotto_auto_5") == ("로또 5게임 자동", 5000), "로또 5게임 라벨/금액")
+check(D.action_label("lotto_auto_5") == ("로또 5매 자동", 5000), "로또 5매 라벨/금액")
 check(D.action_label("pension_auto_1") == ("연금복권 1매 자동", 1000), "연금 1매 라벨/금액")
 for bad in ("diag_pension_manual", "buy_auto_1", "", "lotto_auto_99"):
     expect_input_error(lambda b=bad: D.action_label(b), f"허용목록 외 거부 {bad!r}")

@@ -1,8 +1,8 @@
 """재시작 내성(v2.15.0) 테스트: HA 재시작·애드온 재시작·정전 등 어떤 순간에 꺼졌다 켜져도 문제가 없는지.
 
 - 파일: 쓰는 도중 꺼져도 깨지지 않음, 깨졌으면 백업으로 복구(손상본은 따로 보관)
-- HA 가 재시작 중일 때 보낸 알림·이벤트·가계부 기록은 보관했다가 HA 가 돌아오면 보냄(애드온 재시작해도 유지)
-- 구매 직후 재시작해도 예산 가드가 방금 지출을 기억, 가계부로 보내기 전 기록도 이어서 보냄
+- HA 가 재시작 중일 때 보낸 알림·이벤트는 보관했다가 HA 가 돌아오면 보냄(애드온 재시작해도 유지)
+- 구매 직후 재시작해도 예산 가드가 방금 지출을 기억
 - 재시작 직후 정기 자동 구매: 로그인이 끝날 때까지 기다렸다가 사고, 두 번 사지 않음
 - HA 재시작(MQTT birth 메시지) → 센서·버튼 다시 알림, 로그인 전이어도 버튼 등록
 - 웹(대시보드·watchdog)은 로그인을 기다리지 않고 바로 뜸, 종료 신호를 받으면 정리 후 종료
@@ -172,46 +172,19 @@ M._feature_state = None
 check(M._budget_block_reason(a1, 1000) == "", "(복원 전에는 모름)")
 M._restore_runtime_state()
 check("예산" in M._budget_block_reason(a1, 1000), "재시작해도 원장에 잡히기 전 지출을 기억(예산 초과 구매 방지)")
-M._write_json(F.SETTINGS_FILE, F.merge_settings(None, {"budget": {"monthly": 0}, "household": {"enabled": True}}))
+M._write_json(F.SETTINGS_FILE, F.merge_settings(None, {"budget": {"monthly": 0}}))
 
-items = [{"key": "lotto:account_1:1253:0:1", "acct": "account_1", "kind": "buy", "game": "lotto", "amount": 1000,
-          "round": 1253, "info": "", "month": "2026-11", "ts": 1}]
-
-
-async def queue_then_restart():
-    M._queue_household(items)
-    M._household_task.cancel()                                   # 90초 안에 재시작
-    try:
-        await M._household_task
-    except asyncio.CancelledError:
-        pass
-
-
-asyncio.run(queue_then_restart())
-check(len(json.load(open(path(F.STATE_FILE), encoding="utf-8")).get("household_queue") or []) == 1, "가계부 대기열을 /data 에 저장")
-M._household_queue.clear()
-M._feature_state = None
-M._household_task = None
+# v2.17.0 가계부 연동 제거: 예전 버전이 남긴 가계부 대기열·보관분은 보내지 않고 지운다
+M._feature_state = {"household_queue": [{"acct": "account_1"}], "outbox": [
+    {"path": "services/kr_ledger/add_transaction", "payload": {}, "ts": time.time()},
+    {"path": "events/dhlotto45_win", "payload": {}, "ts": time.time()}]}
+M._restore_runtime_state()
+st = json.load(open(path(F.STATE_FILE), encoding="utf-8"))
+check("household_queue" not in st and [x["path"] for x in st["outbox"]] == ["events/dhlotto45_win"],
+      "예전 가계부 대기열·보관분은 지우고 다른 알림은 남김")
+M._state()["outbox"] = []
 M.FT.now_kst = lambda: datetime(2026, 11, 29, 12, 0, tzinfo=KST)
 sent.clear()
-
-
-async def restore_and_flush():
-    orig = M.asyncio.sleep
-
-    async def no_sleep(_s):
-        return None
-    M.asyncio.sleep = no_sleep
-    try:
-        M._restore_runtime_state()
-        await M._household_task
-    finally:
-        M.asyncio.sleep = orig
-
-
-asyncio.run(restore_and_flush())
-check(any(p == "services/kr_ledger/add_transaction" for p, _ in sent), "재시작 후 가계부 기록을 이어서 보냄")
-check("household_queue" not in M._state(), "보낸 뒤 대기열 비움")
 
 # ------------------------------------------------ 4. 재시작 직후 정기 자동 구매
 print("[재시작 직후 정기 자동 구매]")

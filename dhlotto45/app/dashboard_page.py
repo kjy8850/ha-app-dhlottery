@@ -224,6 +224,22 @@ main { max-width: 1240px; margin: 0 auto; padding: 16px; }
 /* buy */
 .sect { font-size: 13px; margin: 14px 0 8px; color: var(--muted); font-weight: 700; display: flex; align-items: center; gap: 6px; }
 .sect:first-child { margin-top: 0; }
+.sect.big { font-size: 17px; color: var(--ink); font-weight: 800; margin: 18px 0 10px; }
+.sect.big:first-child { margin-top: 0; }
+.pk-step { display: flex; align-items: center; gap: 8px; margin: 14px 0 6px; font-size: 15px; }
+.pk-step:first-child { margin-top: 4px; }
+.pk-num { display: inline-grid; place-items: center; width: 24px; height: 24px; border-radius: 50%; background: var(--accent); color: var(--accent-ink); font-size: 13px; font-weight: 800; flex: 0 0 auto; }
+.pk-count { margin-left: auto; font-weight: 800; color: var(--accent); font-variant-numeric: tabular-nums; }
+.pk-tray { display: flex; gap: 6px; flex-wrap: wrap; padding: 10px; margin: 8px 0; border-radius: 12px; background: var(--chip); border: 1px solid var(--line); }
+.pk-tray .ball { width: 36px; height: 36px; font-size: 15px; }
+.pk-chosen { border: 0; cursor: pointer; }
+.pk-chosen:hover { filter: brightness(1.08); outline: 2px solid var(--accent); outline-offset: 1px; }
+.pk-slot { display: inline-grid; place-items: center; width: 36px; height: 36px; border-radius: 50%; border: 2px dashed var(--line); color: var(--muted); font-size: 11px; font-weight: 700; }
+.pball:disabled { opacity: .35; cursor: not-allowed; }
+.pk-sum { margin: 4px 0 8px; padding: 10px 12px; border-radius: 10px; background: color-mix(in srgb, var(--accent) 8%, var(--card)); border: 1px solid color-mix(in srgb, var(--accent) 30%, var(--line)); font-weight: 700; font-size: 14px; }
+details.adv { margin-top: 10px; }
+details.adv > summary { cursor: pointer; color: var(--muted); font-size: 13px; padding: 4px 0; }
+details.adv[open] > summary { margin-bottom: 4px; }
 .btns { display: flex; flex-wrap: wrap; gap: 8px; }
 .btn { border: 0; border-radius: 11px; padding: 9px 14px; font-weight: 700; cursor: pointer; background: var(--accent); color: var(--accent-ink);
   box-shadow: 0 2px 0 color-mix(in srgb, var(--accent) 55%, #000); transition: transform .08s ease; }
@@ -481,7 +497,7 @@ footer { color: var(--muted); font-size: 12px; text-align: center; padding: 22px
       login: "로그인", ok: "정상", fail: "실패", sync: "동기화", updatedAt: "마지막 갱신", buy: "구매하기",
       lottoCur: "로또 이번 회차", lottoPrev: "로또 지난 회차", penCur: "연금복권 이번 회차", penPrev: "연금복권 지난 회차",
       winning: "최신 당첨번호", none: "구매 내역 없음", weekly: "주간", games: "게임", tickets: "매", round: "회",
-      winNums: "당첨번호", auto1: "자동 1게임", auto5: "자동 5게임", manual1: "수동 1게임", pAuto1: "자동 1매", pAuto5: "자동 5매", pManual: "수동 1매",
+      winNums: "당첨번호", auto1: "자동 1매", auto5: "자동 5매", manual1: "수동 1매", pAuto1: "자동 1매", pAuto5: "자동 5매", pManual: "수동 1매",
       luckyPick: "🍀 행운 번호 뽑기", manualHint: "6칸을 쉼표로 구분 · 자동으로 채울 칸은 auto (반자동)",
       running: "진행 중… (연금은 최대 1~2분)", confirmTitle: "구매 확인", cancel: "취소", confirm: "구매",
       confirmBody1: " 계정으로 ", confirmBody2: " 을(를) 구매합니다. 예치금에서 바로 결제됩니다.",
@@ -563,8 +579,6 @@ footer { color: var(--muted); font-size: 12px; text-align: center; padding: 22px
       icsNote: "받은 순간의 내용만 담기고 저절로 갱신되지 않습니다. 8주가 지나거나, 정기 구매 일정을 바꾸거나, 새로 고액 당첨되면 다시 받으세요. 다시 가져올 때는 'DH Lotto' 같은 별도 캘린더를 만들어 두고 그 캘린더를 비운 뒤 가져오면 일정이 겹치지 않습니다.",
       nWeekly: "📬 주간 리포트 (일요일 09시)", nDeadline: "⏰ 마감 알림 (토요일 18시, 이번 주 미구매 계정)", nClaim: "💰 당첨금 수령 기한 알림 (D-30·7·1)",
       nBudget: "💳 계정별 월 예산 (원, 0 = 끄기)",
-      hhLabel: "🧾 가계부 자동 기록 (kr_ledger_kit)", hhHint: "kr_ledger_kit 통합이 있으면 구매는 지출, 당첨은 수입으로 회차별로 기록합니다 (카테고리: 복권).",
-      hhMissing: "kr_ledger_kit 통합을 찾지 못했습니다 — 설치한 뒤 다시 켜 주세요.", hhOk: "가계부 연동이 켜졌습니다.",
       fairOk: "🔬 공정성 검정 (χ²={c}, p={p}, 번호 {n}개): 번호 쏠림은 우연 범위입니다 — 많이·적게 나온 번호는 다음 추첨에 영향이 없습니다.",
       fairSkew: "🔬 공정성 검정 (χ²={c}, p={p}, 번호 {n}개): 이 표본에서는 쏠림이 보이지만, 추첨은 매번 독립입니다.",
       diag: "🩺 진단 리포트 복사", diagCopied: "진단 리포트를 복사했습니다. 문의 글에 붙여넣으세요 (아이디·IP는 가려져 있음).",
@@ -589,14 +603,19 @@ footer { color: var(--muted); font-size: 12px; text-align: center; padding: 22px
       foldLotto: "✍️ 번호 직접 고르기 (수동·반자동)", foldPension: "✍️ 조·번호 직접 고르기 (수동)", foldSchedule: "➕ 일정 추가", foldNotify: "🔔 알림 설정",
       q_summary: "요약", q_buy: "구매", q_receipt: "용지", q_favorites: "즐겨찾기", q_lotto_current: "로또", q_lotto_prev: "지난 로또",
       q_pension_current: "연금", q_pension_prev: "지난 연금", q_winning: "당첨번호", q_numstats: "번호통계", q_stats: "지출통계", q_auto: "자동",
-      pickerOpen: "🎱 번호판", pickerClose: "🎱 번호판 닫기", pickerClear: "초기화", pickerHint: "1~45 중 최대 6개 선택 (남은 칸은 자동)",
+      pkStep1: "번호 고르기", pkStep1Hint: "아래 번호판에서 번호를 누르세요. 6개를 다 고르면 수동, 덜 고르면 남은 칸은 자동으로 채워집니다(반자동). 고른 번호를 다시 누르면 빠집니다.",
+      pkAutoSlot: "자동", pkRemove: "빼기", pkClear: "↺ 모두 지우기", pkGenOpts: "🍀 행운 번호 뽑기 방식 고르기",
+      pkStep2: "확인하고 사기", pkBuy: "🛒 이 번호로 1매 사기",
+      pkSumNone: "아직 고른 번호가 없어요 → 6개 모두 자동으로 삽니다 · 1,000원",
+      pkSumSemi: "고른 번호 {n} + 자동 {a}개 (반자동) · 1,000원", pkSumFull: "고른 번호 {n} (수동) · 1,000원",
+      pkTyped: "⌨️ 번호를 글자로 입력하기 (고급)",
       simBtn: "🔍", simTitle: "과거 당첨 시뮬레이션", simLoading: "최근 50회차 당첨 이력을 조회 중…", simNone: "최근 50회차 중 5등 이상 당첨 이력이 없습니다.",
       simFail: "시뮬레이션 실패: ", simRounds: "검사 회차", simRank: "등", simNote: "1~3등은 추정 평균 상금 기준이며, 과거 결과는 미래 당첨을 보장하지 않습니다." },
     en: { reload: "↻ Refresh", settings: "Settings", lang: "KO", summary: "Account", deposit: "Deposit", available: "Available to buy",
       login: "Login", ok: "OK", fail: "Failed", sync: "Sync", updatedAt: "Last update", buy: "Buy tickets",
       lottoCur: "Lotto · this round", lottoPrev: "Lotto · last round", penCur: "Pension · this round", penPrev: "Pension · last round",
       winning: "Latest winning numbers", none: "No tickets", weekly: "Week", games: "games", tickets: " tickets", round: "",
-      winNums: "Winning", auto1: "Auto 1 game", auto5: "Auto 5 games", manual1: "Manual 1 game", pAuto1: "Auto 1", pAuto5: "Auto 5", pManual: "Manual 1",
+      winNums: "Winning", auto1: "Auto 1", auto5: "Auto 5", manual1: "Manual 1", pAuto1: "Auto 1", pAuto5: "Auto 5", pManual: "Manual 1",
       luckyPick: "🍀 Lucky pick", manualHint: "6 values, comma separated · use auto to fill the rest",
       running: "in progress… (pension takes up to 1-2 min)", confirmTitle: "Confirm purchase", cancel: "Cancel", confirm: "Buy",
       confirmBody1: " will buy ", confirmBody2: ". It is paid from the deposit right away.",
@@ -678,8 +697,6 @@ footer { color: var(--muted); font-size: 12px; text-align: center; padding: 22px
       icsNote: "The file is a snapshot and does not update by itself. Download it again after 8 weeks, after changing schedules, or after a new big win. To avoid duplicates, import into a separate calendar such as 'DH Lotto' and clear it before re-importing.",
       nWeekly: "📬 Weekly report (Sunday 09:00)", nDeadline: "⏰ Cut-off reminder (Saturday 18:00, accounts without tickets)", nClaim: "💰 Prize claim deadline alerts (D-30·7·1)",
       nBudget: "💳 Monthly budget per account (won, 0 = off)",
-      hhLabel: "🧾 Household ledger (kr_ledger_kit)", hhHint: "With the kr_ledger_kit integration, purchases are recorded as expenses and wins as income, per round (category: 복권).",
-      hhMissing: "kr_ledger_kit integration not found — install it and turn this on again.", hhOk: "Household ledger sync is on.",
       fairOk: "🔬 Fairness test (χ²={c}, p={p}, {n} numbers): the spread is within chance — hot and cold numbers do not affect the next draw.",
       fairSkew: "🔬 Fairness test (χ²={c}, p={p}, {n} numbers): this sample looks skewed, but every draw is independent.",
       diag: "🩺 Copy diagnostic report", diagCopied: "Diagnostic report copied. Paste it into your question (IDs and IPs are hidden).",
@@ -704,7 +721,12 @@ footer { color: var(--muted); font-size: 12px; text-align: center; padding: 22px
       foldLotto: "✍️ Pick numbers (manual / semi-auto)", foldPension: "✍️ Pick group & number (manual)", foldSchedule: "➕ Add schedule", foldNotify: "🔔 Notification settings",
       q_summary: "Summary", q_buy: "Buy", q_receipt: "Slip", q_favorites: "Favorites", q_lotto_current: "Lotto", q_lotto_prev: "Last lotto",
       q_pension_current: "Pension", q_pension_prev: "Last pension", q_winning: "Winning", q_numstats: "Numbers", q_stats: "Spending", q_auto: "Auto",
-      pickerOpen: "🎱 Number Pad", pickerClose: "🎱 Hide Pad", pickerClear: "Clear", pickerHint: "Pick up to 6 numbers (rest filled with auto)",
+      pkStep1: "Pick numbers", pkStep1Hint: "Tap numbers on the pad below. Pick all 6 for manual, or fewer and the rest are filled automatically (semi-auto). Tap a picked number again to remove it.",
+      pkAutoSlot: "Auto", pkRemove: "remove", pkClear: "↺ Clear all", pkGenOpts: "🍀 Lucky pick style",
+      pkStep2: "Check and buy", pkBuy: "🛒 Buy 1 with these numbers",
+      pkSumNone: "No numbers picked yet → all 6 will be automatic · 1,000 won",
+      pkSumSemi: "Your numbers {n} + {a} automatic (semi-auto) · 1,000 won", pkSumFull: "Your numbers {n} (manual) · 1,000 won",
+      pkTyped: "⌨️ Type numbers as text (advanced)",
       simBtn: "🔍", simTitle: "Past Draw Simulation", simLoading: "Checking last 50 draws…", simNone: "No 5th-prize or higher matches in the last 50 draws.",
       simFail: "Simulation failed: ", simRounds: "Draws", simRank: " prize", simNote: "1st-3rd prizes use average estimates; past results do not predict future draws." }
   };
@@ -1028,58 +1050,66 @@ footer { color: var(--muted); font-size: 12px; text-align: center; padding: 22px
       return h("button", { cls: "btn" + (extra || ""), type: "button", disabled: (running || cdLeft > 0 || disabled) ? "disabled" : null, onclick: function () { ask(acc, action); }, text: label });
     }
     if (data.lotto_enabled) {
-      body.push(h("div", { cls: "sect", text: "🎱 " + t("lottoName") }));
+      body.push(h("div", { cls: "sect big", text: "🎱 " + t("lottoName") }));
       body.push(h("div", { cls: "btns" }, [btn(t("auto1"), "lotto_auto_1", "", !avail), btn(t("auto5"), "lotto_auto_5", "", !avail)]));
       var lottoFoldStart = body.length;
       var dr = draft(acc);
       var curVal = dr.lotto !== undefined ? dr.lotto : (acc.manual_numbers || "");
-      var li = h("input", { cls: "lotto mono", id: "lotto-manual", value: curVal, oninput: function () { dr.lotto = li.value; if (dr.pickerOpen) syncPicker(); }, placeholder: "1,7,12,auto,auto,auto", "aria-label": t("manual1"), autocomplete: "off" });
-      var prev = h("div", { cls: "preview", id: "lotto-preview" });
-      var pickerBox = h("div", { cls: "picker-wrap" });
-      pickerBox.hidden = !dr.pickerOpen;
-      function syncPicker() {
-        var selNums = parseFixedNums(li.value);
-        pickerBox.textContent = "";
-        pickerBox.appendChild(h("div", { cls: "picker-head" }, [
-          h("span", { text: t("pickerHint") + " (" + selNums.length + "/6)" }),
-          h("button", { cls: "mini", type: "button", text: t("pickerClear"), onclick: function () { li.value = "auto,auto,auto,auto,auto,auto"; dr.lotto = li.value; syncPicker(); } })
-        ]));
-        var gridEl = h("div", { cls: "picker-grid" });
+      // 화면에서 고른 번호는 이 칸(lotto-manual)에 "1,7,12,auto,auto,auto" 형식으로 담겨 구매에 쓰인다.
+      var li = h("input", { cls: "lotto mono", id: "lotto-manual", value: curVal, oninput: function () { dr.lotto = li.value; drawPick(false); },
+        placeholder: "1,7,12,auto,auto,auto", "aria-label": t("pkTyped"), autocomplete: "off" });
+      var countEl = h("span", { cls: "pk-count" });
+      var tray = h("div", { cls: "pk-tray", "aria-live": "polite" });
+      var gridEl = h("div", { cls: "picker-grid" });
+      var sumEl = h("div", { cls: "pk-sum" });
+      function setNums(nums, animate) { li.value = formatManualNums(nums); dr.lotto = li.value; drawPick(animate); }
+      function drawPick(animate) {
+        var sel = parseFixedNums(li.value);
+        countEl.textContent = sel.length + " / 6";
+        tray.textContent = "";
+        if (animate) { tray.classList.remove("rolling"); void tray.offsetWidth; tray.classList.add("rolling"); }
+        for (var i = 0; i < 6; i++) {
+          if (i < sel.length) (function (n, k) {
+            var b = h("button", { cls: "ball pk-chosen " + ballCls(n), type: "button", text: String(n), title: n + " " + t("pkRemove"), "aria-label": n + " " + t("pkRemove"),
+              onclick: function () { setNums(parseFixedNums(li.value).filter(function (x) { return x !== n; })); } });
+            if (animate) b.style.animationDelay = (k * 0.08) + "s";
+            tray.appendChild(b);
+          })(sel[i], i);
+          else tray.appendChild(h("span", { cls: "pk-slot", text: t("pkAutoSlot") }));
+        }
+        gridEl.textContent = "";
         for (var n = 1; n <= 45; n++) (function (num) {
-          var active = selNums.indexOf(num) >= 0;
-          gridEl.appendChild(h("button", { cls: "pball " + ballCls(num), type: "button", "aria-pressed": active ? "true" : "false", text: String(num), onclick: function () {
-            var cur = parseFixedNums(li.value);
-            var idx = cur.indexOf(num);
-            if (idx >= 0) cur.splice(idx, 1);
-            else if (cur.length < 6) cur.push(num);
-            li.value = formatManualNums(cur); dr.lotto = li.value;
-            syncPicker();
-          } }));
+          var on = sel.indexOf(num) >= 0;
+          gridEl.appendChild(h("button", { cls: "pball " + ballCls(num), type: "button", "aria-pressed": on ? "true" : "false", text: String(num),
+            disabled: (!on && sel.length >= 6) ? "disabled" : null, onclick: function () {
+              var cur = parseFixedNums(li.value), idx = cur.indexOf(num);
+              if (idx >= 0) cur.splice(idx, 1); else if (cur.length < 6) cur.push(num);
+              setNums(cur);
+            } }));
         })(n);
-        pickerBox.appendChild(gridEl);
+        sumEl.textContent = !sel.length ? t("pkSumNone")
+          : sel.length === 6 ? t("pkSumFull").replace("{n}", sel.join(", "))
+          : t("pkSumSemi").replace("{n}", sel.join(", ")).replace("{a}", 6 - sel.length);
       }
-      if (dr.pickerOpen) syncPicker();
-      body.push(h("div", { cls: "manual" }, [li, btn(t("manual1"), "lotto_manual", " secondary", !avail)]));
+      // ① 번호 고르기
+      body.push(h("div", { cls: "pk-step" }, [h("span", { cls: "pk-num", text: "1" }), h("b", { text: t("pkStep1") }), countEl]));
+      body.push(h("div", { cls: "hint", text: t("pkStep1Hint") }));
+      body.push(tray);
+      body.push(gridEl);
       body.push(h("div", { cls: "manual" }, [
-        h("button", { cls: "btn lucky", type: "button", text: t("luckyPick"), onclick: function () {
-          var picks = pickLotto(acc);
-          li.value = picks.join(","); dr.lotto = li.value;
-          prev.textContent = ""; prev.classList.remove("rolling"); void prev.offsetWidth; prev.classList.add("rolling");
-          picks.forEach(function (p, i) { var b = ball(p); b.style.animationDelay = (i * 0.08) + "s"; prev.appendChild(b); });
-          if (dr.pickerOpen) syncPicker();
-        } }),
-        h("button", { cls: "btn secondary small", type: "button", text: dr.pickerOpen ? t("pickerClose") : t("pickerOpen"), onclick: function () {
-          dr.pickerOpen = !dr.pickerOpen; render();
-        } })
-      ]));
-      body.push(pickerBox);
-      body.push(genOptions());
-      body.push(prev);
-      body.push(h("div", { cls: "hint", text: t("manualHint") + " · " + t("genNote") }));
+        h("button", { cls: "btn lucky", type: "button", text: t("luckyPick"), onclick: function () { setNums(pickLotto(acc), true); } }),
+        h("button", { cls: "btn secondary small", type: "button", text: t("pkClear"), onclick: function () { setNums([]); } })]));
+      body.push(h("details", { cls: "adv" }, [h("summary", { text: t("pkGenOpts") }), genOptions(), h("div", { cls: "hint", text: t("genNote") })]));
+      // ② 확인하고 사기
+      body.push(h("div", { cls: "pk-step" }, [h("span", { cls: "pk-num", text: "2" }), h("b", { text: t("pkStep2") })]));
+      body.push(sumEl);
+      body.push(h("div", { cls: "btns" }, [btn(t("pkBuy"), "lotto_manual", "", !avail)]));
+      body.push(h("details", { cls: "adv" }, [h("summary", { text: t("pkTyped") }), h("div", { cls: "manual" }, [li]), h("div", { cls: "hint", text: t("manualHint") })]));
+      drawPick(false);
       foldTail(body, lottoFoldStart, "lotto-manual", t("foldLotto"));
     }
     if (data.pension_enabled) {
-      body.push(h("div", { cls: "sect", text: "🎟️ " + t("pensionName") }));
+      body.push(h("div", { cls: "sect big", text: "🎟️ " + t("pensionName") }));
       body.push(h("div", { cls: "btns" }, [btn(t("pAuto1"), "pension_auto_1"), btn(t("pAuto5"), "pension_auto_5")]));
       var penFoldStart = body.length;
       var pd = draft(acc), pm = String(acc.pension_manual || "").split(",");
@@ -1574,13 +1604,6 @@ footer { color: var(--muted); font-size: 12px; text-align: center; padding: 22px
     body.push(ntog("weekly_report", t("nWeekly")));
     body.push(ntog("deadline_reminder", t("nDeadline")));
     body.push(ntog("claim_reminder", t("nClaim")));
-    var hh = h("input", { type: "checkbox", checked: (settings.household || {}).enabled ? "checked" : null, "aria-label": t("hhLabel"), onchange: function (e) {
-      var on = e.target.checked;
-      saveSettings({ household: { enabled: on } });
-      if (on) getJson("api/household/status").then(function (j) { toast(j.available ? t("hhOk") : t("hhMissing"), j.available ? "ok" : "err"); }).catch(function () {});
-    } });
-    body.push(h("label", { cls: "field" }, [h("span", { text: t("hhLabel") }), hh]));
-    body.push(h("div", { cls: "hint", text: t("hhHint") }));
     body.push(h("div", { cls: "manual" }, [h("button", { cls: "btn secondary small", type: "button", text: "🔔 " + t("nTest"), onclick: function () {
       postJson("api/notify-test", {}).then(function (j) { toast(j.ok ? t("nTestOk") : t("nTestFail"), j.ok ? "ok" : "err"); }).catch(function (e) { toast(t("nTestFail") + " " + e.message, "err"); });
     } }), h("button", { cls: "btn secondary small", type: "button", text: t("diag"), onclick: copyDiag })]));

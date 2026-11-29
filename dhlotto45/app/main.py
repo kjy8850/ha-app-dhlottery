@@ -1,6 +1,6 @@
 # -*- coding: utf-8 -*-
 """
-Lotto 45 Add-on Main Application v2.16.2
+Lotto 45 Add-on Main Application v2.17.0
 Home Assistant Add-on for DH Lottery 6/45
 v2.0.8 - Session keep-alive fix + retry path overhaul (full session reset on any error)
 """
@@ -118,7 +118,7 @@ class AccountData:
         # 대시보드에서 실행한 마지막 구매 작업 상태
         self.last_action: Optional[dict] = None
 
-APP_VERSION = "2.16.2"
+APP_VERSION = "2.17.0"
 FIXED_UPDATE_INTERVAL = 3600  # 센서 갱신 주기(초). v2.6.2 부터 설정 옵션 제거
 
 # Configuration variables
@@ -286,9 +286,9 @@ async def register_buttons_for_account(account: AccountData):
 
     # Buttons
     buttons = [
-        ("buy_auto_1", "로또 1게임 자동 구매", "mdi:ticket-confirmation"),
-        ("buy_auto_5", "로또 5게임 자동 구매", "mdi:ticket-confirmation-outline"),
-        ("buy_manual", "로또 1게임 수동 구매", "mdi:hand-pointing-right"),
+        ("buy_auto_1", "로또 1매 자동 구매", "mdi:ticket-confirmation"),
+        ("buy_auto_5", "로또 5매 자동 구매", "mdi:ticket-confirmation-outline"),
+        ("buy_manual", "로또 1매 수동 구매", "mdi:hand-pointing-right"),
         ("generate_random", "로또 랜덤 번호 생성", "mdi:dice-multiple"),
     ]
     if config.get("enable_pension720", True):
@@ -1225,18 +1225,18 @@ async def _startup() -> None:
 
 
 def _restore_runtime_state() -> None:
-    """재시작 전에 남겨 둔 실행 상태를 되살린다: 원장에 아직 안 잡힌 방금 구매(예산 가드),
-    가계부로 보내기 전이던 기록."""
+    """재시작 전에 남겨 둔 실행 상태를 되살린다: 원장에 아직 안 잡힌 방금 구매(예산 가드)."""
     global _pending_spend
     st = _state()
     ps = st.get("pending_spend")
     if isinstance(ps, list):
         _pending_spend = IN.prune_pending(ps, time.time())
-    hq = st.get("household_queue")
-    if isinstance(hq, list) and hq:
-        _household_queue.extend(x for x in hq if isinstance(x, dict))
-        _schedule_household_flush()
-        logger.info(f"[HOUSEHOLD] 재시작 전 보내지 못한 가계부 기록 {len(hq)}건을 이어서 보냅니다")
+    # v2.17.0 가계부(kr_ledger_kit) 연동 제거: 예전 버전이 남긴 대기열·보관분은 보내지 않고 지운다
+    old_box = st.get("outbox") if isinstance(st.get("outbox"), list) else []
+    kept = [x for x in old_box if not (isinstance(x, dict) and str(x.get("path", "")).startswith("services/kr_ledger/"))]
+    if st.pop("household_queue", None) is not None or len(kept) != len(old_box):
+        st["outbox"] = kept
+        _save_state()
     box = st.get("outbox")
     if isinstance(box, list) and box:
         logger.info(f"[NOTIFY] 재시작 전 보내지 못한 HA 알림·이벤트 {len(box)}건 — HA 가 응답하면 보냅니다")
@@ -2816,13 +2816,6 @@ async def api_notify_services(request: Request):
     return JSONResponse({"services": names[:50]}, headers=_SECURITY_HEADERS)
 
 
-@app.get("/api/household/status")
-async def api_household_status(request: Request):
-    """가계부(kr_ledger_kit) 통합이 설치되어 있는지."""
-    _require_ingress(request)
-    return JSONResponse({"available": await _household_available()}, headers=_SECURITY_HEADERS)
-
-
 def _calendar_body() -> str:
     now = FT.now_kst()
     settings = _load_settings()
@@ -3038,15 +3031,11 @@ def _observe_sensor(account: AccountData, entity_id: str, state, attributes: dic
         )
         if items:
             led, now, new_wins, changed = _get_ledger(), FT.now_kst(), [], False
-            fresh = []
             for it in items:
                 if led.add(aid, it, now):
                     changed = True
-                    fresh.append(dict(it, acct=aid))
                     if it["kind"] == "win":
                         new_wins.append(it)
-            if fresh:
-                _queue_household(fresh)
             if changed:
                 try:
                     _write_json(FT.LEDGER_FILE, led.entries)
@@ -3108,7 +3097,7 @@ def _outbox_add(path: str, payload: dict) -> None:
 async def _ha_post(path: str, payload: dict) -> bool:
     """HA Core API 호출(Supervisor 토큰). 예외를 내지 않는다.
 
-    HA 가 재시작 중이라 못 보낸 알림·이벤트·가계부 기록은 /data 에 보관했다가(애드온이 재시작해도 유지)
+    HA 가 재시작 중이라 못 보낸 알림·이벤트는 /data 에 보관했다가(애드온이 재시작해도 유지)
     HA 가 돌아오면 순서대로 다시 보낸다(최대 100건, 24시간).
     """
     status = await _ha_post_status(path, payload)
@@ -3219,10 +3208,8 @@ async def _after_purchase(acc_label: str, action: str, label: str, status: str, 
         await notify_user(title, msg, f"dhlotto45_purchase_{acc_label}")
 
 
-# ---------------------------------------------------------------- v2.12.0 럭키 랩: 예산·가계부·리포트
+# ---------------------------------------------------------------- v2.12.0 럭키 랩: 예산·리포트
 _pending_spend: list = []          # 구매 직후 원장에 잡히기 전까지의 지출 [{acct, month, ts, cost}]
-_household_queue: list = []
-_household_task = None
 _insight_pub_at = -1e9          # 부팅 직후(monotonic 이 작을 때)도 첫 회는 바로 발행
 INSIGHT_PUBLISH_SECONDS = 600
 
@@ -3254,41 +3241,6 @@ def _labels() -> dict:
     return {aid: lb for aid, lb in _aliases().values()}
 
 
-def _queue_household(items: list) -> None:
-    """새 구매·당첨을 가계부(kr_ledger_kit)로 보낼 대기열에 넣는다(90초 모아서 회차별로 한 번에)."""
-    global _household_task
-    try:
-        if not _load_settings()["household"]["enabled"]:
-            return
-    except Exception:  # noqa: BLE001
-        return
-    _household_queue.extend(items)
-    _state()["household_queue"] = list(_household_queue)[-500:]  # 90초 안에 재시작해도 잃지 않게
-    _save_state()
-    _schedule_household_flush()
-
-
-def _schedule_household_flush() -> None:
-    global _household_task
-    if _household_task is None or _household_task.done():
-        _household_task = asyncio.get_event_loop().create_task(_flush_household())
-
-
-async def _flush_household() -> None:
-    await asyncio.sleep(90)
-    items = list(_household_queue)
-    _household_queue.clear()
-    _state().pop("household_queue", None)  # 이제부터는 보내기 실패분이 보관함(outbox)에 남는다
-    _save_state()
-    payloads = IN.household_payloads(items, _labels(), FT.now_kst().date())
-    sent = 0
-    for pl in payloads:
-        if await _ha_post("services/kr_ledger/add_transaction", pl):
-            sent += 1
-    if payloads:
-        logger.info(f"[HOUSEHOLD] 가계부(kr_ledger)에 {sent}/{len(payloads)}건 기록")
-
-
 async def _ha_get(path: str):
     """HA Core API GET(Supervisor 토큰). 실패하면 None."""
     if not config["supervisor_token"]:
@@ -3305,16 +3257,6 @@ async def _ha_get(path: str):
     except Exception as e:  # noqa: BLE001
         logger.debug(f"[HA] GET {path} 실패: {e}")
         return None
-
-
-async def _household_available() -> bool:
-    services = await _ha_get("services")
-    if not isinstance(services, list):
-        return False
-    for d in services:
-        if isinstance(d, dict) and d.get("domain") == "kr_ledger":
-            return "add_transaction" in (d.get("services") or {})
-    return False
 
 
 def _insight_snapshot(today=None) -> dict:
@@ -3334,7 +3276,7 @@ def _insight_snapshot(today=None) -> dict:
     for c in claim_list:
         c["label"] = labels.get(c["acct"], c["acct"])
     return {"today": today.isoformat(), "accounts": rows, "all": {"luck": IN.luck_index(entries, today)},
-            "claims": claim_list, "budget_monthly": budget, "household": settings["household"]["enabled"],
+            "claims": claim_list, "budget_monthly": budget,
             "probabilities": {"lotto_any": round(IN.P_LOTTO_ANY, 6), "pension_any": IN.P_PENSION_ANY,
                               "lotto_first": IN.LOTTO_COMBOS}}
 
