@@ -359,6 +359,11 @@ src_main = open(os.path.join(HERE, "..", "app", "main.py"), encoding="utf-8").re
 check(src_main.count("_spawn(_nudge_ha_calendar())") == 2, "정기 구매 변경·새 당첨 때 HA 캘린더 바로 갱신")
 page = open(os.path.join(HERE, "..", "app", "dashboard_page.py"), encoding="utf-8").read()
 check("budget-edit" in page and "budgetSave" in page, "럭키 랩 카드에서 바로 월 예산 입력")
+_cfg = open(os.path.join(HERE, "..", "config.yaml"), encoding="utf-8").read()
+check('name: "LotTo"' in _cfg and 'panel_title: "LotTo"' in _cfg and 'slug: "dhlotto45"' in _cfg and "<span>LotTo</span>" in page,
+      "앱 이름 LotTo (슬러그 dhlotto45 는 그대로라 기존 설치·엔티티 유지)")
+check('"lotto" in str((s.get("attributes") or {}).get("friendly_name", "")).lower()' in src,
+      "HA 캘린더 새로고침: 예전 이름(DH Lotto 45)·새 이름(LotTo) 캘린더 모두 찾음")
 check('auto1: "자동 1매", auto5: "자동 5매", manual1: "수동 1매"' in page and "hhLabel" not in page and "api/household" not in page,
       "로또 버튼도 '매'로 통일, 가계부 스위치 없음")
 check('cls: "sect big", text: "🎱 "' in page and 'cls: "sect big", text: "🎟️ "' in page and ".sect.big { font-size: 17px" in page,

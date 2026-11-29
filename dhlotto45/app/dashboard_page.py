@@ -17,7 +17,7 @@ PAGE_TEMPLATE = r"""<!DOCTYPE html>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <meta name="dhl-csrf" content="__CSRF__">
-<title>DH Lotto 45</title>
+<title>LotTo</title>
 <script type="application/json" id="dhl-prefs" nonce="__NONCE__">__PREFS_JSON__</script>
 <style nonce="__NONCE__">
 /* ================================================================ tokens */
@@ -459,7 +459,7 @@ footer { color: var(--muted); font-size: 12px; text-align: center; padding: 22px
 </head>
 <body>
 <header><div class="bar">
-  <div class="brand"><img class="logo-img" src="static/img/logo.webp" alt="" width="34" height="34"><span>DH Lotto 45</span><span class="ver">v__VERSION__</span></div>
+  <div class="brand"><img class="logo-img" src="static/img/logo.webp" alt="" width="34" height="34"><span>LotTo</span><span class="ver">v__VERSION__</span></div>
   <div class="tabs" id="tabs" role="tablist"></div>
   <span class="spacer"></span>
   <button class="tool" id="btn-lang" type="button"></button>
@@ -545,9 +545,9 @@ footer { color: var(--muted); font-size: 12px; text-align: center; padding: 22px
       calStatusOk: "✅ 연결됨 · HA가 마지막으로 가져간 시각: ", calStatusNo: "아직 연결되지 않았습니다 — 아래 '연결 방법'을 따라 한 번만 설정하세요.",
       calFold: "🔗 HA 캘린더 연결 방법 (1분)",
       calStep1: "① HA 설정 → 기기 및 서비스 → 오른쪽 아래 '통합 구성요소 추가' → 'Remote calendar'(원격 캘린더) 검색.",
-      calStep2: "② 캘린더 이름: DH Lotto 45 · 캘린더 URL: 아래 주소를 붙여넣기 · 'SSL 인증서 확인'은 꺼도 됩니다(HA 내부 주소라 http).",
+      calStep2: "② 캘린더 이름: LotTo · 캘린더 URL: 아래 주소를 붙여넣기 · 'SSL 인증서 확인'은 꺼도 됩니다(HA 내부 주소라 http).",
       calStep3: "③ 사용자 이름·비밀번호를 물으면 아래 값을 붙여넣고 완료.",
-      calStep4: "④ 사이드바 '캘린더'에서 DH Lotto 45 가 켜져 있는지 확인하세요. 위 상태가 '연결됨'으로 바뀌면 성공입니다.",
+      calStep4: "④ 사이드바 '캘린더'에서 LotTo 가 켜져 있는지 확인하세요. 위 상태가 '연결됨'으로 바뀌면 성공입니다.",
       calUrl: "캘린더 URL", calUser: "사용자 이름", calPass: "비밀번호", calCopy: "복사", calCopied: "복사했습니다.", calCopyFail: "복사하지 못했습니다. 칸을 길게 눌러 직접 복사하세요.",
       calRotate: "비밀번호 새로 만들기", calRotateTitle: "캘린더 비밀번호 새로 만들기", calRotateConfirm: "새 비밀번호를 만들면 HA의 Remote calendar 통합에도 새 비밀번호를 다시 넣어야 합니다. 비밀번호가 다른 사람에게 알려졌을 때만 쓰세요.",
       calRotated: "새 비밀번호를 만들었습니다. HA의 Remote calendar 통합에서 비밀번호를 바꿔 주세요.",
@@ -576,7 +576,7 @@ footer { color: var(--muted); font-size: 12px; text-align: center; padding: 22px
       icsHow3: "③ 안드로이드(구글 캘린더): PC에서 calendar.google.com → 설정 ⚙️ → 가져오기 및 내보내기 → 파일 선택 → 캘린더 선택 → 가져오기. 휴대폰 구글 캘린더에 자동으로 나타납니다.",
       icsHow4: "④ 삼성 캘린더: 내 파일에서 dhlotto45.ics 를 눌러 삼성 캘린더로 열고 저장.",
       icsNoteT: "알아 두세요",
-      icsNote: "받은 순간의 내용만 담기고 저절로 갱신되지 않습니다. 8주가 지나거나, 정기 구매 일정을 바꾸거나, 새로 고액 당첨되면 다시 받으세요. 다시 가져올 때는 'DH Lotto' 같은 별도 캘린더를 만들어 두고 그 캘린더를 비운 뒤 가져오면 일정이 겹치지 않습니다.",
+      icsNote: "받은 순간의 내용만 담기고 저절로 갱신되지 않습니다. 8주가 지나거나, 정기 구매 일정을 바꾸거나, 새로 고액 당첨되면 다시 받으세요. 다시 가져올 때는 'LotTo' 같은 별도 캘린더를 만들어 두고 그 캘린더를 비운 뒤 가져오면 일정이 겹치지 않습니다.",
       nWeekly: "📬 주간 리포트 (일요일 09시)", nDeadline: "⏰ 마감 알림 (토요일 18시, 이번 주 미구매 계정)", nClaim: "💰 당첨금 수령 기한 알림 (D-30·7·1)",
       nBudget: "💳 계정별 월 예산 (원, 0 = 끄기)",
       fairOk: "🔬 공정성 검정 (χ²={c}, p={p}, 번호 {n}개): 번호 쏠림은 우연 범위입니다 — 많이·적게 나온 번호는 다음 추첨에 영향이 없습니다.",
@@ -663,9 +663,9 @@ footer { color: var(--muted); font-size: 12px; text-align: center; padding: 22px
       calStatusOk: "✅ Connected · last fetched by HA: ", calStatusNo: "Not connected yet — follow 'How to connect' below once.",
       calFold: "🔗 How to connect the HA calendar (1 min)",
       calStep1: "① HA Settings → Devices & services → 'Add integration' → search 'Remote calendar'.",
-      calStep2: "② Calendar name: DH Lotto 45 · Calendar URL: paste the address below · 'Verify SSL' may be off (internal http address).",
+      calStep2: "② Calendar name: LotTo · Calendar URL: paste the address below · 'Verify SSL' may be off (internal http address).",
       calStep3: "③ When asked for a username and password, paste the values below and finish.",
-      calStep4: "④ Make sure DH Lotto 45 is ticked in the sidebar 'Calendar'. The status above turns 'Connected' when it works.",
+      calStep4: "④ Make sure LotTo is ticked in the sidebar 'Calendar'. The status above turns 'Connected' when it works.",
       calUrl: "Calendar URL", calUser: "Username", calPass: "Password", calCopy: "Copy", calCopied: "Copied.", calCopyFail: "Could not copy. Long-press the field and copy it yourself.",
       calRotate: "New password", calRotateTitle: "Create a new calendar password", calRotateConfirm: "After this you must enter the new password in HA's Remote calendar integration too. Only do this if the password leaked.",
       calRotated: "New password created. Update it in HA's Remote calendar integration.",
@@ -694,7 +694,7 @@ footer { color: var(--muted); font-size: 12px; text-align: center; padding: 22px
       icsHow3: "③ Android (Google Calendar): on a PC go to calendar.google.com → Settings ⚙️ → Import & export → choose the file → pick a calendar → Import. It then shows on your phone.",
       icsHow4: "④ Samsung Calendar: tap dhlotto45.ics in My Files, open it with Samsung Calendar and save.",
       icsNoteT: "Good to know",
-      icsNote: "The file is a snapshot and does not update by itself. Download it again after 8 weeks, after changing schedules, or after a new big win. To avoid duplicates, import into a separate calendar such as 'DH Lotto' and clear it before re-importing.",
+      icsNote: "The file is a snapshot and does not update by itself. Download it again after 8 weeks, after changing schedules, or after a new big win. To avoid duplicates, import into a separate calendar such as 'LotTo' and clear it before re-importing.",
       nWeekly: "📬 Weekly report (Sunday 09:00)", nDeadline: "⏰ Cut-off reminder (Saturday 18:00, accounts without tickets)", nClaim: "💰 Prize claim deadline alerts (D-30·7·1)",
       nBudget: "💳 Monthly budget per account (won, 0 = off)",
       fairOk: "🔬 Fairness test (χ²={c}, p={p}, {n} numbers): the spread is within chance — hot and cold numbers do not affect the next draw.",

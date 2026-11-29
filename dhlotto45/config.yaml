@@ -1,5 +1,5 @@
-name: "DH Lotto 45"
-version: "2.17.3"
+name: "LotTo"
+version: "2.18.0"
 slug: "dhlotto45"
 description: "DH Lottery Lotto 6/45 Add-on with MQTT Discovery - Multi-Account Support"
 url: "https://github.com/redchupa/ha-app-dhlottery"
@@ -13,7 +13,7 @@ boot: auto
 ingress: true
 ingress_port: 60099
 panel_icon: mdi:ticket
-panel_title: "DH Lotto 45"
+panel_title: "LotTo"
 ports:
   60099/tcp: 60099
 ports_description:

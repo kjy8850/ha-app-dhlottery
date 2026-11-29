@@ -1,4 +1,4 @@
-# DH Lotto 45
+# LotTo
 
 Connects your [DH Lottery](https://dhlottery.co.kr) (Korea's official Lotto 6/45 operator) account to Home Assistant.
 Buy tickets automatically or manually, follow the weekly winning numbers and your results, watch your deposit

@@ -402,7 +402,7 @@ def weekly_report(entries, labels: dict, today: date, budgets: dict, pending=(),
     if visit:
         c = visit[0]
         lines.append(f"💰 직접 수령이 필요한 당첨 {len(visit)}건 — 가장 가까운 기한 {c['deadline']} (D-{c['days_left']})")
-    title = f"📬 DH Lotto 주간 리포트 · 로또 {lotto_r}회"
+    title = f"📬 LotTo 주간 리포트 · 로또 {lotto_r}회"
     return title, "\n".join(lines) or "이번 주 기록이 없습니다."
 
 
@@ -553,8 +553,8 @@ def build_ics(today: date, now_utc: datetime, *, lotto: bool = True, pension: bo
               CLAIM_GUIDE.get(c.get("how") or "bank_branch", CLAIM_GUIDE["bank_branch"])
               + ". 공휴일이면 다음 은행 영업일까지이며, 기한이 지나면 복권기금으로 귀속됩니다.",
               dl.strftime("%Y%m%d"), all_day=True, alarms=("-P30D", "-P7D", "-P1D"))
-    head = ["BEGIN:VCALENDAR", "VERSION:2.0", "PRODID:-//DH Lotto 45//Lucky Lab//KO", "CALSCALE:GREGORIAN",
-            "METHOD:PUBLISH", "X-WR-CALNAME:DH Lotto 45", "X-WR-TIMEZONE:Asia/Seoul"]
+    head = ["BEGIN:VCALENDAR", "VERSION:2.0", "PRODID:-//LotTo//Lucky Lab//KO", "CALSCALE:GREGORIAN",
+            "METHOD:PUBLISH", "X-WR-CALNAME:LotTo", "X-WR-TIMEZONE:Asia/Seoul"]
     out = []
     for line in head + ev + ["END:VCALENDAR"]:
         out.extend(_fold(line))

@@ -1,6 +1,6 @@
 # -*- coding: utf-8 -*-
 """
-Lotto 45 Add-on Main Application v2.17.3
+Lotto 45 Add-on Main Application v2.18.0
 Home Assistant Add-on for DH Lottery 6/45
 v2.0.8 - Session keep-alive fix + retry path overhaul (full session reset on any error)
 """
@@ -118,7 +118,7 @@ class AccountData:
         # 대시보드에서 실행한 마지막 구매 작업 상태
         self.last_action: Optional[dict] = None
 
-APP_VERSION = "2.17.3"
+APP_VERSION = "2.18.0"
 FIXED_UPDATE_INTERVAL = 3600  # 센서 갱신 주기(초). v2.6.2 부터 설정 옵션 제거
 
 # Configuration variables
@@ -2857,7 +2857,7 @@ async def calendar_feed(request: Request):
     from fastapi.responses import Response
     if not IN.basic_auth_ok(request.headers.get("Authorization"), CALENDAR_USER, _calendar_secret()):
         headers = dict(_SECURITY_HEADERS)
-        headers["WWW-Authenticate"] = 'Basic realm="DH Lotto 45"'
+        headers["WWW-Authenticate"] = 'Basic realm="LotTo"'
         return Response(status_code=401, content="authentication required", headers=headers)
     _calendar_fetch["at"] = time.time()
     st = _state()
@@ -2898,7 +2898,8 @@ _calendar_nudge_at = -1e9
 
 
 async def _nudge_ha_calendar() -> None:
-    """HA 에 연결된 DH Lotto 캘린더를 바로 새로 가져오게 한다(정기 구매 일정 변경·새 당첨 직후)."""
+    """HA 에 연결된 LotTo 캘린더를 바로 새로 가져오게 한다(정기 구매 일정 변경·새 당첨 직후).
+    이름에 lotto 가 들어간 캘린더(예전 이름 'DH Lotto 45', 새 이름 'LotTo' 모두)를 찾는다."""
     global _calendar_nudge_at
     if time.monotonic() - _calendar_nudge_at < 60 or not _calendar_fetch["at"] and not _state().get("calendar_fetch_at"):
         return
@@ -2906,7 +2907,7 @@ async def _nudge_ha_calendar() -> None:
     states = await _ha_get("states")
     ids = [s.get("entity_id") for s in states or [] if isinstance(s, dict)
            and str(s.get("entity_id", "")).startswith("calendar.")
-           and "dh lotto" in str((s.get("attributes") or {}).get("friendly_name", "")).lower()]
+           and "lotto" in str((s.get("attributes") or {}).get("friendly_name", "")).lower()]
     if ids:
         await _ha_post("services/homeassistant/update_entity", {"entity_id": ids})
 
@@ -3597,7 +3598,7 @@ async def api_notify_test(request: Request):
     if time.monotonic() - _notify_test_at < 10:
         raise HTTPException(status_code=429, detail="테스트 알림은 10초에 한 번만 보낼 수 있습니다.")
     _notify_test_at = time.monotonic()
-    ok = await notify_user("🔔 DH Lotto 45 테스트 알림", "알림 설정이 정상입니다.", "dhlotto45_test")
+    ok = await notify_user("🔔 LotTo 테스트 알림", "알림 설정이 정상입니다.", "dhlotto45_test")
     return JSONResponse({"ok": ok}, headers=_SECURITY_HEADERS)
 
 
@@ -3623,7 +3624,7 @@ async def _build_diagnostics() -> str:
         zd_ver = "미설치"
     now = FT.now_kst()
     lines = [
-        f"DH Lotto 45 v{APP_VERSION} 진단 리포트 · {now.strftime('%Y-%m-%d %H:%M')} KST",
+        f"LotTo v{APP_VERSION} 진단 리포트 · {now.strftime('%Y-%m-%d %H:%M')} KST",
         f"- 기기: {platform.machine()} · Python {platform.python_version()}",
         f"- zendriver {zd_ver} · chromium {await _chromium_version()}",
         f"- MQTT: {'연결됨' if (mqtt_client and mqtt_client.connected) else '연결 안 됨'}"
