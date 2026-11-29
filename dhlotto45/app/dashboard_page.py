@@ -284,6 +284,17 @@ main { max-width: 1240px; margin: 0 auto; padding: 16px; }
 .seg button { border: 0; background: transparent; padding: 6px 12px; cursor: pointer; }
 .seg button[aria-pressed="true"] { background: var(--accent); color: var(--accent-ink); }
 .field { display: flex; align-items: center; justify-content: space-between; gap: 10px; padding: 6px 0; }
+/* 켜고 끄는 칸: 네모 체크박스 대신 스위치(꺼짐 = 회색·손잡이 왼쪽, 켜짐 = 초록·손잡이 오른쪽) */
+input[type=checkbox] { -webkit-appearance: none; appearance: none; flex: 0 0 auto; position: relative; width: 46px; height: 26px; margin: 0;
+  border-radius: 999px; background: var(--line); border: 1px solid color-mix(in srgb, var(--muted) 40%, transparent); cursor: pointer;
+  vertical-align: middle; transition: background-color .15s, border-color .15s; }
+input[type=checkbox]::before { content: ""; position: absolute; top: 2px; left: 2px; width: 20px; height: 20px; border-radius: 50%;
+  background: #fff; box-shadow: 0 1px 3px rgba(0,0,0,.35); transition: transform .15s; }
+input[type=checkbox]:checked { background: var(--win); border-color: var(--win); }
+input[type=checkbox]:checked::before { transform: translateX(20px); }
+input[type=checkbox]:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
+input[type=checkbox]:disabled { opacity: .5; cursor: not-allowed; }
+@media (prefers-reduced-motion: reduce) { input[type=checkbox], input[type=checkbox]::before { transition: none; } }
 .field input[type=text] { flex: 1; }
 .cardlist { display: flex; flex-direction: column; gap: 6px; }
 .cardlist .item { display: flex; align-items: center; gap: 8px; padding: 6px 8px; border-radius: 10px; background: var(--chip); }
@@ -302,6 +313,9 @@ main { max-width: 1240px; margin: 0 auto; padding: 16px; }
 .genopts { display: flex; flex-wrap: wrap; gap: 6px; align-items: center; font-size: 12px; margin-top: 8px; }
 .genopts label { display: inline-flex; gap: 4px; align-items: center; background: var(--chip); border-radius: 8px; padding: 4px 8px; cursor: pointer; }
 .genopts select { background: var(--card); border: 1px solid var(--line); border-radius: 8px; padding: 4px 6px; }
+.genopts input[type=checkbox] { width: 34px; height: 20px; }
+.genopts input[type=checkbox]::before { width: 14px; height: 14px; }
+.genopts input[type=checkbox]:checked::before { transform: translateX(14px); }
 .bars { display: flex; align-items: flex-end; gap: 4px; height: 120px; margin: 12px 0 4px; }
 .bcol { flex: 1; display: flex; flex-direction: column; align-items: center; height: 100%; min-width: 0; }
 .bstack { flex: 1; width: 100%; display: flex; align-items: flex-end; justify-content: center; gap: 2px; }
@@ -505,7 +519,7 @@ footer { color: var(--muted); font-size: 12px; text-align: center; padding: 22px
       luckJackpot: "지금 속도(주 {n}게임)라면 로또 1등 기대 시점은 약 {y}년 뒤입니다 (1등 확률 1/8,145,060).",
       luckNote: "운 지수 = 산 복권 수로 기대되는 당첨 횟수와 실제 당첨 횟수를 비교한 백분위(이항분포 정확 계산). 재미로 보는 통계이며 다음 추첨 확률은 바뀌지 않습니다.",
       budgetTitle: "이번 달 예산", budgetOff: "월 예산이 꺼져 있습니다. 아래 칸에 금액을 넣고 저장하면 계정마다 한 달에 그 금액까지만 살 수 있고, 넘는 구매는 자동으로 막힙니다.",
-      budgetPh: "예: 20000 (0 = 끄기)", budgetSave: "저장", budgetSaved: "월 예산을 저장했습니다.", budgetWhere: "같은 설정이 ⏰ 자동 구매·알림 카드에도 있습니다. 모든 계정에 같은 금액이 계정마다 따로 적용됩니다.",
+      budgetPh: "예: 20000 (0 = 끄기)", budgetSave: "저장", budgetSaved: "월 예산을 저장했습니다.", budgetWhere: "모든 계정에 같은 금액이 계정마다 따로 적용됩니다. 넘는 구매는 대시보드·HA 버튼·정기 자동 구매 모두에서 막힙니다.",
       calTitle: "캘린더", calHaT: "HA 캘린더에 자동 표시 (추천)", calAuto: "자동 갱신", calManual: "직접 다시 받아야 함",
       labScope: "보기", labLuckSub: "산 복권 수에 비해 당첨이 많았는지 보는 재미용 통계",
       labBudgetSub: "한 달에 쓸 수 있는 금액 상한 — 넘는 구매는 자동으로 막힙니다",
@@ -548,7 +562,7 @@ footer { color: var(--muted); font-size: 12px; text-align: center; padding: 22px
       icsNoteT: "알아 두세요",
       icsNote: "받은 순간의 내용만 담기고 저절로 갱신되지 않습니다. 8주가 지나거나, 정기 구매 일정을 바꾸거나, 새로 고액 당첨되면 다시 받으세요. 다시 가져올 때는 'DH Lotto' 같은 별도 캘린더를 만들어 두고 그 캘린더를 비운 뒤 가져오면 일정이 겹치지 않습니다.",
       nWeekly: "📬 주간 리포트 (일요일 09시)", nDeadline: "⏰ 마감 알림 (토요일 18시, 이번 주 미구매 계정)", nClaim: "💰 당첨금 수령 기한 알림 (D-30·7·1)",
-      nBudget: "💳 계정별 월 예산 (원, 0 = 끄기)", nBudgetHint: "예산을 넘는 구매는 대시보드·HA 버튼·정기 자동 구매 모두에서 막힙니다.",
+      nBudget: "💳 계정별 월 예산 (원, 0 = 끄기)",
       hhLabel: "🧾 가계부 자동 기록 (kr_ledger_kit)", hhHint: "kr_ledger_kit 통합이 있으면 구매는 지출, 당첨은 수입으로 회차별로 기록합니다 (카테고리: 복권).",
       hhMissing: "kr_ledger_kit 통합을 찾지 못했습니다 — 설치한 뒤 다시 켜 주세요.", hhOk: "가계부 연동이 켜졌습니다.",
       fairOk: "🔬 공정성 검정 (χ²={c}, p={p}, 번호 {n}개): 번호 쏠림은 우연 범위입니다 — 많이·적게 나온 번호는 다음 추첨에 영향이 없습니다.",
@@ -620,7 +634,7 @@ footer { color: var(--muted); font-size: 12px; text-align: center; padding: 22px
       luckJackpot: "At your pace ({n} games a week) a lotto jackpot is expected in about {y} years (odds 1 in 8,145,060).",
       luckNote: "Luck index = percentile of your actual wins against the wins expected from the tickets you bought (exact binomial). Just for fun: it never changes the odds of the next draw.",
       budgetTitle: "This month's budget", budgetOff: "No monthly budget. Enter an amount below and save: each account can then spend up to that amount per month, and purchases over it are blocked.",
-      budgetPh: "e.g. 20000 (0 = off)", budgetSave: "Save", budgetSaved: "Monthly budget saved.", budgetWhere: "The same setting is in the ⏰ card. The amount applies to each account separately.",
+      budgetPh: "e.g. 20000 (0 = off)", budgetSave: "Save", budgetSaved: "Monthly budget saved.", budgetWhere: "The amount applies to each account separately. Purchases over it are blocked from the dashboard, HA buttons and schedules.",
       calTitle: "Calendar", calHaT: "Show in the HA calendar automatically (recommended)", calAuto: "Updates itself", calManual: "Re-download to update",
       labScope: "Show", labLuckSub: "Fun stat: did you win more than your tickets would suggest?",
       labBudgetSub: "Monthly spending cap — purchases over it are blocked",
@@ -663,7 +677,7 @@ footer { color: var(--muted); font-size: 12px; text-align: center; padding: 22px
       icsNoteT: "Good to know",
       icsNote: "The file is a snapshot and does not update by itself. Download it again after 8 weeks, after changing schedules, or after a new big win. To avoid duplicates, import into a separate calendar such as 'DH Lotto' and clear it before re-importing.",
       nWeekly: "📬 Weekly report (Sunday 09:00)", nDeadline: "⏰ Cut-off reminder (Saturday 18:00, accounts without tickets)", nClaim: "💰 Prize claim deadline alerts (D-30·7·1)",
-      nBudget: "💳 Monthly budget per account (won, 0 = off)", nBudgetHint: "Purchases over the budget are blocked from the dashboard, HA buttons and schedules.",
+      nBudget: "💳 Monthly budget per account (won, 0 = off)",
       hhLabel: "🧾 Household ledger (kr_ledger_kit)", hhHint: "With the kr_ledger_kit integration, purchases are recorded as expenses and wins as income, per round (category: 복권).",
       hhMissing: "kr_ledger_kit integration not found — install it and turn this on again.", hhOk: "Household ledger sync is on.",
       fairOk: "🔬 Fairness test (χ²={c}, p={p}, {n} numbers): the spread is within chance — hot and cold numbers do not affect the next draw.",
@@ -755,6 +769,7 @@ footer { color: var(--muted); font-size: 12px; text-align: center; padding: 22px
       else if (k.slice(0, 2) === "on") e.addEventListener(k.slice(2), v);
       else if (v !== null && v !== undefined && v !== false) e.setAttribute(k, v);
     }
+    if (tag === "input" && attrs && attrs.type === "checkbox") e.setAttribute("role", "switch");
     (kids || []).forEach(function (c) { if (c !== null && c !== undefined) e.appendChild(typeof c === "string" ? document.createTextNode(c) : c); });
     return e;
   }
@@ -1535,11 +1550,6 @@ footer { color: var(--muted); font-size: 12px; text-align: center; padding: 22px
     } })]));
     body.push(h("div", { cls: "hint", text: "🛡️ " + t("autoGuard") }));
     foldTail(body, addStart, "schedule-add", t("foldSchedule"));
-    var bud = h("input", { type: "text", inputmode: "numeric", value: String((settings.budget || {}).monthly || 0), "aria-label": t("nBudget"), onchange: function (e) {
-      var v = Number(String(e.target.value).replace(/[^0-9]/g, "")); saveSettings({ budget: { monthly: isFinite(v) ? v : 0 } }, function () { loadInsights().then(render); });
-    } });
-    body.push(h("div", { cls: "field" }, [h("span", { text: t("nBudget") }), bud]));
-    body.push(h("div", { cls: "hint", text: t("nBudgetHint") }));
 
     var notifyStart = body.length;
     function ntog(key, label) {

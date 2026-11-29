@@ -385,6 +385,12 @@ src_main = open(os.path.join(HERE, "..", "app", "main.py"), encoding="utf-8").re
 check(src_main.count("_spawn(_nudge_ha_calendar())") == 2, "정기 구매 변경·새 당첨 때 HA 캘린더 바로 갱신")
 page = open(os.path.join(HERE, "..", "app", "dashboard_page.py"), encoding="utf-8").read()
 check("budget-edit" in page and "budgetSave" in page, "럭키 랩 카드에서 바로 월 예산 입력")
+_auto = page[page.index("function autoCard()"):]
+_auto = _auto[:_auto.index("return card(\"auto\"")]
+check("budget" not in _auto and "nBudgetHint" not in page and "⏰" not in page[page.index('budgetWhere: "'):page.index('budgetWhere: "') + 120],
+      "월 예산은 럭키 랩 한 곳에만(⏰ 카드에서 뺌, 안내 문구도 정리)")
+check('e.setAttribute("role", "switch")' in page and "input[type=checkbox]:checked::before { transform: translateX(20px); }" in page,
+      "켜고 끄는 칸은 스위치 모양 + 화면 낭독기에 '스위치'")
 check("fmtTime(calFeed.last_fetch)" in page and "last_fetch * 1000" not in page,
       "HA 캘린더가 가져간 시각: 초 단위 그대로 표시(예전엔 1000배가 두 번 곱해져 엉뚱한 날짜)")
 check(page.count("labBox(") >= 5 and 'labOpt("① "' in page and 'labOpt("② "' in page, "캘린더 두 방법을 ①·② 와 자동/수동 표시로 구분")
