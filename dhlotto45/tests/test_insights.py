@@ -385,6 +385,9 @@ src_main = open(os.path.join(HERE, "..", "app", "main.py"), encoding="utf-8").re
 check(src_main.count("_spawn(_nudge_ha_calendar())") == 2, "정기 구매 변경·새 당첨 때 HA 캘린더 바로 갱신")
 page = open(os.path.join(HERE, "..", "app", "dashboard_page.py"), encoding="utf-8").read()
 check("budget-edit" in page and "budgetSave" in page, "럭키 랩 카드에서 바로 월 예산 입력")
+check("fmtTime(calFeed.last_fetch)" in page and "last_fetch * 1000" not in page,
+      "HA 캘린더가 가져간 시각: 초 단위 그대로 표시(예전엔 1000배가 두 번 곱해져 엉뚱한 날짜)")
+check(page.count("labBox(") >= 5 and 'labOpt("① "' in page and 'labOpt("② "' in page, "캘린더 두 방법을 ①·② 와 자동/수동 표시로 구분")
 check("inHaApp" in page and "icsInApp" in page, "HA 앱 안이면 웹 브라우저로 받으라고 안내")
 
 print(f"\n{PASS} passed, {FAIL} failed")

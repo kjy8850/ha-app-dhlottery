@@ -180,6 +180,17 @@ main { max-width: 1240px; margin: 0 auto; padding: 16px; }
 .budget-edit { display: flex; gap: 6px; align-items: center; margin-top: 8px; }
 .budget-edit input { flex: 1 1 auto; min-width: 0; font-size: 16px; }
 .okline { color: var(--win); font-weight: 700; font-size: 13px; margin-top: 6px; }
+.lab-scope { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; }
+.lab { --lab: var(--accent); border: 1px solid var(--line); border-left: 4px solid var(--lab); border-radius: 12px; padding: 12px;
+  margin-top: 12px; background: color-mix(in srgb, var(--lab) 6%, var(--card)); min-width: 0; }
+.lab-luck { --lab: var(--win); } .lab-budget { --lab: var(--accent2); } .lab-claim { --lab: var(--gold); } .lab-cal { --lab: var(--accent); }
+.lab-h { display: flex; align-items: center; gap: 8px; font-size: 15px; }
+.lab-ic { font-size: 18px; line-height: 1; }
+.lab-s { color: var(--muted); font-size: 12px; margin: 2px 0 8px; }
+.lab-opt { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; margin-top: 14px; padding-top: 12px; border-top: 1px dashed var(--line); }
+.lab-opt.first { margin-top: 4px; padding-top: 0; border-top: 0; }
+.tag { font-size: 12px; padding: 2px 8px; border-radius: 999px; background: var(--chip); color: var(--muted); white-space: nowrap; }
+.tag.ok { background: color-mix(in srgb, var(--win) 16%, var(--card)); color: var(--win); font-weight: 700; }
 .rows { display: flex; flex-direction: column; gap: 8px; }
 .row { display: flex; align-items: center; gap: 10px; padding: 8px 10px; border-radius: 12px; background: var(--chip); min-width: 0; border: 1px solid transparent; }
 .compact .row { padding: 6px 8px; }
@@ -495,7 +506,11 @@ footer { color: var(--muted); font-size: 12px; text-align: center; padding: 22px
       luckNote: "운 지수 = 산 복권 수로 기대되는 당첨 횟수와 실제 당첨 횟수를 비교한 백분위(이항분포 정확 계산). 재미로 보는 통계이며 다음 추첨 확률은 바뀌지 않습니다.",
       budgetTitle: "이번 달 예산", budgetOff: "월 예산이 꺼져 있습니다. 아래 칸에 금액을 넣고 저장하면 계정마다 한 달에 그 금액까지만 살 수 있고, 넘는 구매는 자동으로 막힙니다.",
       budgetPh: "예: 20000 (0 = 끄기)", budgetSave: "저장", budgetSaved: "월 예산을 저장했습니다.", budgetWhere: "같은 설정이 ⏰ 자동 구매·알림 카드에도 있습니다. 모든 계정에 같은 금액이 계정마다 따로 적용됩니다.",
-      calTitle: "캘린더", calHaT: "HA 캘린더에 자동 표시 (추천)",
+      calTitle: "캘린더", calHaT: "HA 캘린더에 자동 표시 (추천)", calAuto: "자동 갱신", calManual: "직접 다시 받아야 함",
+      labScope: "보기", labLuckSub: "산 복권 수에 비해 당첨이 많았는지 보는 재미용 통계",
+      labBudgetSub: "한 달에 쓸 수 있는 금액 상한 — 넘는 구매는 자동으로 막힙니다",
+      labClaimSub: "당첨되면 어디서, 언제까지 받아야 하는지 알려 줍니다",
+      labCalSub: "추첨·판매 마감·지급기한을 달력에 띄우는 두 가지 방법",
       calHaHint: "한 번 연결해 두면 로또 판매 마감·연금 추첨·정기 자동 구매·당첨금 지급기한이 HA 캘린더(사이드바 '캘린더')에 자동으로 나타나고, 하루 한 번 알아서 새로 가져옵니다. 정기 구매를 바꾸거나 새로 당첨되면 바로 갱신합니다. 캘린더 일정으로 자동화도 만들 수 있습니다.",
       calStatusOk: "✅ 연결됨 · HA가 마지막으로 가져간 시각: ", calStatusNo: "아직 연결되지 않았습니다 — 아래 '연결 방법'을 따라 한 번만 설정하세요.",
       calFold: "🔗 HA 캘린더 연결 방법 (1분)",
@@ -606,7 +621,11 @@ footer { color: var(--muted); font-size: 12px; text-align: center; padding: 22px
       luckNote: "Luck index = percentile of your actual wins against the wins expected from the tickets you bought (exact binomial). Just for fun: it never changes the odds of the next draw.",
       budgetTitle: "This month's budget", budgetOff: "No monthly budget. Enter an amount below and save: each account can then spend up to that amount per month, and purchases over it are blocked.",
       budgetPh: "e.g. 20000 (0 = off)", budgetSave: "Save", budgetSaved: "Monthly budget saved.", budgetWhere: "The same setting is in the ⏰ card. The amount applies to each account separately.",
-      calTitle: "Calendar", calHaT: "Show in the HA calendar automatically (recommended)",
+      calTitle: "Calendar", calHaT: "Show in the HA calendar automatically (recommended)", calAuto: "Updates itself", calManual: "Re-download to update",
+      labScope: "Show", labLuckSub: "Fun stat: did you win more than your tickets would suggest?",
+      labBudgetSub: "Monthly spending cap — purchases over it are blocked",
+      labClaimSub: "Where and by when to claim a prize",
+      labCalSub: "Two ways to put draws, cut-offs and claim deadlines on a calendar",
       calHaHint: "Connect once and lotto cut-offs, pension draws, scheduled purchases and prize claim deadlines appear in the HA calendar (sidebar 'Calendar'), refreshed daily and right after schedule changes or new wins. You can also build automations from the events.",
       calStatusOk: "✅ Connected · last fetched by HA: ", calStatusNo: "Not connected yet — follow 'How to connect' below once.",
       calFold: "🔗 How to connect the HA calendar (1 min)",
@@ -1354,82 +1373,102 @@ footer { color: var(--muted); font-size: 12px; text-align: center; padding: 22px
     if (marker !== null) g.lastChild.style.left = marker + "%";
     return g;
   }
+  // 럭키 랩: 기능마다 색이 다른 상자(운 지수·월 예산·당첨금 수령·캘린더)로 나눠 한눈에 구분되게 한다.
+  function labBox(kind, icon, title, sub, nodes) {
+    return h("section", { cls: "lab lab-" + kind, "aria-label": title }, [
+      h("div", { cls: "lab-h" }, [h("span", { cls: "lab-ic", "aria-hidden": "true", text: icon }), h("b", { text: title })]),
+      h("div", { cls: "lab-s", text: sub })].concat(nodes));
+  }
+  function labOpt(title, tag, ok, first) {
+    return h("div", { cls: "lab-opt" + (first ? " first" : "") }, [h("b", { text: title }), h("span", { cls: "tag" + (ok ? " ok" : ""), text: tag })]);
+  }
   function insightCard(acc) {
-    var body = [h("div", { cls: "seg" }, [["acc", t("statThis")], ["all", t("statAll")]].map(function (o) {
-      return h("button", { type: "button", "aria-pressed": insightScope === o[0] ? "true" : "false", text: o[1], onclick: function () { insightScope = o[0]; render(); } });
-    }))];
+    var body = [h("div", { cls: "lab-scope" }, [h("span", { cls: "hint", text: t("labScope") }),
+      h("div", { cls: "seg" }, [["acc", t("statThis")], ["all", t("statAll")]].map(function (o) {
+        return h("button", { type: "button", "aria-pressed": insightScope === o[0] ? "true" : "false", text: o[1], onclick: function () { insightScope = o[0]; render(); } });
+      }))])];
     if (!insights) { body.push(h("div", { cls: "empty", text: "…" })); return card("insight", "🧠", t("insight"), "", body); }
     var row = (insights.accounts || []).filter(function (r) { return r.id === acc.id; })[0] || {};
     var lk = (insightScope === "all" ? insights.all.luck : row.luck) || {};
-    body.push(h("div", { cls: "sect", text: "🍀 " + t("luckTitle") }));
-    if (lk.percentile === null || lk.percentile === undefined) body.push(h("div", { cls: "empty", text: t("luckNone") }));
+
+    // 1) 운 지수
+    var L = [];
+    if (lk.percentile === null || lk.percentile === undefined) L.push(h("div", { cls: "empty", text: t("luckNone") }));
     else {
-      body.push(h("div", { cls: "luck" }, [h("b", { text: t("luckTop") + " " + lk.top_pct + "%" }), h("span", { text: t("luck_" + lk.grade) })]));
-      body.push(gauge(lk.percentile, 50, false));
-      body.push(h("div", { cls: "hint", text: t("luckDetail").replace("{g}", lk.lotto_games).replace("{p}", lk.pension_tickets)
+      L.push(h("div", { cls: "luck" }, [h("b", { text: t("luckTop") + " " + lk.top_pct + "%" }), h("span", { text: t("luck_" + lk.grade) })]));
+      L.push(gauge(lk.percentile, 50, false));
+      L.push(h("div", { cls: "hint", text: t("luckDetail").replace("{g}", lk.lotto_games).replace("{p}", lk.pension_tickets)
         .replace("{e}", lk.expected).replace("{w}", lk.wins).replace("{r}", Number(lk.ratio).toLocaleString()) }));
-      if (lk.jackpot_years) body.push(h("div", { cls: "hint", text: t("luckJackpot").replace("{n}", lk.lotto_per_week).replace("{y}", Number(lk.jackpot_years).toLocaleString()) }));
+      if (lk.jackpot_years) L.push(h("div", { cls: "hint", text: t("luckJackpot").replace("{n}", lk.lotto_per_week).replace("{y}", Number(lk.jackpot_years).toLocaleString()) }));
     }
+    L.push(h("div", { cls: "hint mt8", text: t("luckNote") }));
+    body.push(labBox("luck", "🍀", t("luckTitle"), t("labLuckSub"), L));
+
+    // 2) 월 예산 (계정별이라 '이 계정'에서만)
     if (insightScope === "acc") {
-      var bd = row.budget || {};
-      body.push(h("div", { cls: "sect", text: "💳 " + t("budgetTitle") + (bd.month ? " · " + bd.month : "") }));
-      if (!insights.budget_monthly) body.push(h("div", { cls: "hint", text: t("budgetOff") }));
+      var B = [], bd = row.budget || {};
+      if (!insights.budget_monthly) B.push(h("div", { cls: "hint", text: t("budgetOff") }));
       else {
         var over = bd.left !== null && bd.left <= 0;
-        body.push(h("dl", { cls: "kv" }, [h("dt", { text: t("budgetUsed") }), h("dd", { text: won(bd.used) + " / " + won(bd.budget) }),
+        B.push(h("dl", { cls: "kv" }, [h("dt", { text: t("budgetUsed") }), h("dd", { text: won(bd.used) + " / " + won(bd.budget) }),
           h("dt", { text: t("budgetLeft") }), h("dd", { text: won(Math.max(0, bd.left)) })]));
-        body.push(gauge(bd.pct, null, over));
-        if (over) body.push(h("div", { cls: "hint", text: t("budgetOver") }));
+        B.push(gauge(bd.pct, null, over));
+        if (over) B.push(h("div", { cls: "hint", text: t("budgetOver") }));
       }
       var bin = h("input", { type: "text", inputmode: "numeric", value: insights.budget_monthly ? String(insights.budget_monthly) : "", placeholder: t("budgetPh"), "aria-label": t("nBudget") });
-      body.push(h("div", { cls: "budget-edit" }, [bin, h("button", { cls: "btn small", type: "button", text: t("budgetSave"), onclick: function () {
+      B.push(h("div", { cls: "budget-edit" }, [bin, h("button", { cls: "btn small", type: "button", text: t("budgetSave"), onclick: function () {
         var v = Number(String(bin.value).replace(/[^0-9]/g, "")) || 0;
         saveSettings({ budget: { monthly: v } }, function (ok) { if (ok) { toast(t("budgetSaved"), "ok"); loadInsights().then(render); } });
       } })]));
-      body.push(h("div", { cls: "hint", text: t("budgetWhere") }));
+      B.push(h("div", { cls: "hint", text: t("budgetWhere") }));
+      body.push(labBox("budget", "💳", t("budgetTitle") + (bd.month ? " · " + bd.month : ""), t("labBudgetSub"), B));
     }
-    body.push(h("div", { cls: "sect", text: "💰 " + t("claimTitle") }));
+
+    // 3) 당첨금 수령
+    var C = [];
     var cl = (insights.claims || []).filter(function (x) { return (insightScope === "all" || x.acct === acc.id) && x.days_left >= -30; });
     var visit = cl.filter(function (x) { return x.action === "visit"; });
-    if (!visit.length) body.push(h("div", { cls: "hint", text: t("claimNone") }));
+    if (!visit.length) C.push(h("div", { cls: "hint", text: t("claimNone") }));
     cl.slice(0, 6).forEach(function (x) {
-      body.push(h("div", { cls: "claim " + x.action }, [
+      C.push(h("div", { cls: "claim " + x.action }, [
         h("span", { text: (insightScope === "all" ? x.label + " · " : "") + (x.game === "lotto" ? t("lottoShort") : t("pensionShort")) + " " + x.round + t("round") + " " + x.info + (x.amount ? " · " + won(x.amount) : "") }),
         h("span", { cls: "dd", text: x.action === "auto" ? t("claimAuto") : (x.days_left >= 0 ? "D-" + x.days_left + " · " + x.deadline : t("claimExpired")) })]));
-      if (x.action !== "auto" && x.how) body.push(h("div", { cls: "hint", text: t("how_" + x.how) }));
+      if (x.action !== "auto" && x.how) C.push(h("div", { cls: "hint", text: t("how_" + x.how) }));
     });
-    if (visit.length) body.push(h("div", { cls: "hint mt8", text: t("claimVisit") }));
-    body.push(h("div", { cls: "sect", text: "📅 " + t("calHaT") }));
-    body.push(h("div", { cls: "hint", text: t("calHaHint") }));
+    if (visit.length) C.push(h("div", { cls: "hint mt8", text: t("claimVisit") }));
+    body.push(labBox("claim", "💰", t("claimTitle"), t("labClaimSub"), C));
+
+    // 4) 캘린더: ① HA 캘린더(자동 갱신) ② 휴대폰 캘린더 파일(직접 다시 받기)
+    var K = [labOpt("① " + t("calHaT"), t("calAuto"), true, true), h("div", { cls: "hint", text: t("calHaHint") })];
     if (calFeed) {
-      body.push(calFeed.last_fetch ? h("div", { cls: "okline", text: t("calStatusOk") + fmtTime(calFeed.last_fetch * 1000) })
+      K.push(calFeed.last_fetch ? h("div", { cls: "okline", text: t("calStatusOk") + fmtTime(calFeed.last_fetch) })
         : h("div", { cls: "hint", text: t("calStatusNo") }));
-      var calStart = body.length;
-      ["calStep1", "calStep2", "calStep3", "calStep4"].forEach(function (k) { body.push(h("div", { cls: "hint", text: t(k) })); });
+      var calStart = K.length;
+      ["calStep1", "calStep2", "calStep3", "calStep4"].forEach(function (k) { K.push(h("div", { cls: "hint", text: t(k) })); });
       [["calUrl", calFeed.url], ["calUser", calFeed.username], ["calPass", calFeed.password]].forEach(function (r) {
         var inp = h("input", { type: "text", readonly: "readonly", value: r[1], "aria-label": t(r[0]), onfocus: function (e) { e.target.select(); } });
-        body.push(h("div", { cls: "cred" }, [h("span", { text: t(r[0]) }), h("div", null, [inp, h("button", { cls: "btn secondary small", type: "button", text: t("calCopy"), onclick: function () { copyText(inp); } })])]));
+        K.push(h("div", { cls: "cred" }, [h("span", { text: t(r[0]) }), h("div", null, [inp, h("button", { cls: "btn secondary small", type: "button", text: t("calCopy"), onclick: function () { copyText(inp); } })])]));
       });
-      body.push(h("div", { cls: "btns tight mt8" }, [h("button", { cls: "btn secondary small", type: "button", text: t("calRotate"), onclick: function () {
+      K.push(h("div", { cls: "btns tight mt8" }, [h("button", { cls: "btn secondary small", type: "button", text: t("calRotate"), onclick: function () {
         openModal(t("calRotateTitle"), [t("calRotateConfirm")], t("calRotate"), function () {
           postJson("api/calendar/feed/rotate", {}).then(function (j) { calFeed = j; toast(t("calRotated"), "ok"); render(); }).catch(function (e) { toast(e.message, "err"); });
         });
       } })]));
-      body.push(h("div", { cls: "hint", text: t("calNote") }));
-      foldTail(body, calStart, "cal-connect", t("calFold"));
+      K.push(h("div", { cls: "hint", text: t("calNote") }));
+      foldTail(K, calStart, "cal-connect", t("calFold"));
     }
-    body.push(h("div", { cls: "sect", text: "📲 " + t("calFileT") }));
-    if (inHaApp) body.push(h("div", { cls: "notice warn", text: t("icsInApp") }));
-    body.push(h("div", { cls: "btns tight mt8" }, [h("button", { cls: "btn secondary small", type: "button", text: t("icsBtn"), onclick: function () { download("api/calendar.ics"); } })]));
-    body.push(h("div", { cls: "hint", text: t("icsHint") }));
-    var icsStart = body.length;
+    K.push(labOpt("② " + t("calFileT"), t("calManual"), false, false));
+    if (inHaApp) K.push(h("div", { cls: "notice warn", text: t("icsInApp") }));
+    K.push(h("div", { cls: "hint", text: t("icsHint") }));
+    K.push(h("div", { cls: "btns tight mt8" }, [h("button", { cls: "btn secondary small", type: "button", text: t("icsBtn"), onclick: function () { download("api/calendar.ics"); } })]));
+    var icsStart = K.length;
     [["icsWhyT", ["icsWhy1", "icsWhy2", "icsWhy3"]], ["icsSkipT", ["icsSkip"]], ["icsWhatT", ["icsWhat"]],
       ["icsHowT", ["icsHow1", "icsHow2", "icsHow3", "icsHow4"]], ["icsNoteT", ["icsNote"]]].forEach(function (sec) {
-      body.push(h("div", { cls: "sect", text: t(sec[0]) }));
-      sec[1].forEach(function (k) { body.push(h("div", { cls: "hint", text: t(k) })); });
+      K.push(h("div", { cls: "sect", text: t(sec[0]) }));
+      sec[1].forEach(function (k) { K.push(h("div", { cls: "hint", text: t(k) })); });
     });
-    foldTail(body, icsStart, "ics-guide", t("icsFold"));
-    body.push(h("div", { cls: "hint mt8", text: t("luckNote") }));
+    foldTail(K, icsStart, "ics-guide", t("icsFold"));
+    body.push(labBox("cal", "📅", t("calTitle"), t("labCalSub"), K));
     return card("insight", "🧠", t("insight"), lk.top_pct ? t("luckTop") + " " + lk.top_pct + "%" : "", body);
   }
   function loadInsights() {
