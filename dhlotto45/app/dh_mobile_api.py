@@ -11,7 +11,9 @@
 도메인이 해석되지 않을 수 있다. 정상 인터넷 환경(HA 호스트 등)에서는 문제없다.
 """
 
+import copy
 import logging
+import time
 from typing import Any, Optional
 
 import aiohttp
@@ -22,6 +24,16 @@ MA_LOTTERY_URL = "https://ma.dhlottery.co.kr"
 
 # 공식 앱이 보내는 것과 유사한 모바일 User-Agent
 _DEFAULT_UA = "Dalvik/2.1.0 (Linux; U; Android 14)"
+
+
+# 공개 조회(당첨번호·통계)는 계정과 상관없이 같으므로 10분 동안 한 번만 가져와 함께 쓴다.
+# 계정이 2~4개여도 동행복권 모바일 서버에는 한 사용자처럼 보이고, 요청 수가 계정 수만큼 늘지 않는다.
+PUBLIC_CACHE_TTL = 600.0
+_public_cache: dict = {}
+
+
+def clear_public_cache() -> None:
+    _public_cache.clear()
 
 
 class DhMobileApiError(Exception):
@@ -62,7 +74,15 @@ class DhMobileApiClient:
             self._session = None
 
     async def _get_json(self, path: str) -> Any:
-        """경로를 GET 하여 JSON으로 반환합니다."""
+        """경로를 GET 하여 JSON으로 반환합니다. 같은 경로는 10분 동안 기억한 값을 돌려준다(공개 데이터)."""
+        hit = _public_cache.get(path)
+        if hit and time.monotonic() - hit[0] < PUBLIC_CACHE_TTL:
+            return copy.deepcopy(hit[1])
+        data = await self._fetch_json(path)
+        _public_cache[path] = (time.monotonic(), data)
+        return copy.deepcopy(data)
+
+    async def _fetch_json(self, path: str) -> Any:
         session = self._ensure_session()
         url = f"{MA_LOTTERY_URL}{path}"
         try:

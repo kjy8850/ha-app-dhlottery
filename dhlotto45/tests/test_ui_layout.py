@@ -191,6 +191,42 @@ METRICS_JS = r"""
 """
 
 
+# 설정 창·대화상자·스위치 측정(v2.18.4): 휴대폰에서 손가락으로 누르기 쉬운지
+PANEL_JS = r"""
+((sel) => {
+  const box = document.querySelector(sel); if (!box) return JSON.stringify({missing: true});
+  const vis = (e) => { const r = e.getBoundingClientRect(); const s = getComputedStyle(e);
+    return r.width > 0 && r.height > 0 && s.visibility !== 'hidden' && s.display !== 'none' && !e.closest('[hidden]'); };
+  const b = box.getBoundingClientRect(), taps = [], inputs = [], small = [];
+  box.querySelectorAll('button, input, select, textarea').forEach((e) => {
+    if (!vis(e) || e.type === 'checkbox') return;
+    const r = e.getBoundingClientRect();
+    if (r.height < 36) taps.push((e.textContent || e.getAttribute('aria-label') || e.className).trim().slice(0, 14) + ':' + Math.round(r.height));
+    if (e.matches('input, select, textarea')) { const fs = parseFloat(getComputedStyle(e).fontSize); if (fs < 16) inputs.push((e.getAttribute('aria-label') || e.tagName) + ':' + fs); }
+  });
+  box.querySelectorAll('*').forEach((e) => {
+    if (!vis(e)) return;
+    const own = Array.from(e.childNodes).some((n) => n.nodeType === 3 && n.textContent.trim());
+    if (own) { const fs = parseFloat(getComputedStyle(e).fontSize); if (fs < 12) small.push(e.textContent.trim().slice(0, 10) + ':' + fs); }
+  });
+  return JSON.stringify({ fits: b.left >= -1 && b.right <= innerWidth + 1 && box.scrollWidth <= box.clientWidth + 1,
+    taps: taps.slice(0, 12), inputs, small: small.slice(0, 8) });
+})
+"""
+SWITCH_JS = r"""
+(() => {
+  const bad = [];
+  document.querySelectorAll('input[type=checkbox][role=switch]').forEach((e) => {
+    const r = e.getBoundingClientRect(); if (!(r.width > 0 && r.height > 0)) return;
+    const row = e.closest('label');
+    const target = row ? row.getBoundingClientRect() : r;
+    if (target.height < 24 || target.width < 44) bad.push((e.getAttribute('aria-label') || (row && row.textContent.trim()) || '?').slice(0, 14) + ':' + Math.round(target.width) + 'x' + Math.round(target.height));
+  });
+  return JSON.stringify({ count: document.querySelectorAll('input[type=checkbox][role=switch]').length, bad });
+})()
+"""
+
+
 async def _eval(tab, js):
     v = await tab.evaluate(js)
     return json.loads(v) if isinstance(v, str) else v
@@ -324,6 +360,30 @@ async def run():
                   f"{name}: 전부 펼친 상태도 정상 {m3['small']} {m3['csp']} {m3['squeezed']}")
             if mobile:
                 check(not m3["taps"] and not m3["inputs"], f"{name}: 전부 펼친 상태 터치·입력 크기 {m3['taps']} {m3['inputs']}")
+            sw = await _eval(tab, SWITCH_JS)
+            check(sw["count"] >= 5 and not sw["bad"], f"{name}: 켜고 끄는 스위치는 누르기 쉬운 크기(줄 전체가 눌림) {sw}")
+            # ⚙️ 설정 창
+            await tab.evaluate("document.getElementById('btn-settings').click()")
+            opened = await _wait(tab, "document.getElementById('drawer').classList.contains('show')")
+            await asyncio.sleep(0.5)
+            d = await _eval(tab, PANEL_JS + "('#drawer')")
+            order = await _eval(tab, "JSON.stringify(Array.from(document.querySelectorAll('#drawer h5')).map(e => e.textContent))")
+            check(order[:6] == ["계정", "언어", "테마", "표시", "상단 배너 문구", "카드 구성"],
+                  f"{name}: 설정 순서 = 계정 → 언어 → 테마 → 표시 → 배너 문구 → 카드 구성 → 지원 {order}")
+            first = await _eval(tab, "JSON.stringify(Array.from(document.querySelectorAll('#drawer button, #drawer select')).slice(0, 5).map(e => e.textContent.trim().slice(0, 8) || e.getAttribute('aria-label')))")
+            check(any("새로고침" in x for x in first[:3]) and any("이름 바꾸" in x for x in first[2:5]),
+                  f"{name}: 맨 위에 새로고침, 그 아래 계정 이름 바꾸기 {first}")
+            check(opened and d.get("fits"), f"{name}: 설정 창이 화면 안에 들어감 {d}")
+            if mobile:
+                check(not d["taps"] and not d["inputs"] and not d["small"], f"{name}: 설정 창 버튼 36px·입력 16px·글자 12px 이상 {d}")
+            await tab.evaluate("document.querySelector('#drawer button[aria-label^=\"계정 이름 바꾸기\"]').click()")
+            m_open = await _wait(tab, "document.getElementById('modal').classList.contains('show')")
+            await asyncio.sleep(0.3)
+            mo = await _eval(tab, PANEL_JS + "('#modal .box, #modal > div')")
+            check(m_open and mo.get("fits"), f"{name}: 이름 바꾸기 창이 화면 안에 들어감 {mo}")
+            if mobile:
+                check(not mo["taps"] and not mo["inputs"], f"{name}: 이름 바꾸기 창 버튼·입력 크기 {mo}")
+            await tab.evaluate("document.getElementById('m-cancel').click()")
             await tab.close()
     finally:
         try:

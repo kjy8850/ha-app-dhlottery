@@ -232,5 +232,5 @@ def friendly_error(text) -> str:
 
 def error_backoff(consecutive_errors: int, base: float = 60.0, cap: float = 3600.0) -> float:
     """연속 오류 횟수에 따른 다음 시도까지의 대기(초): 1분, 2분, 4분 … 최대 1시간."""
-    n = max(1, int(consecutive_errors))
+    n = min(32, max(1, int(consecutive_errors)))   # 아주 오래 실패해도(수천 번) 계산이 넘치지 않게
     return min(cap, base * (2 ** (n - 1)))

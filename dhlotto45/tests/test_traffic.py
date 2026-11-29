@@ -302,11 +302,18 @@ class FakeLottoClient:
 
 fc = FakeLottoClient()
 lt = L.DhLotto645(fc)
+L.DhLotto645._latest_shared = None
 for _ in range(5):
     asyncio.run(lt.async_get_round_info(1250))
 asyncio.run(lt.async_get_round_info(None))
 asyncio.run(lt.async_get_round_info(None))
-check(fc.n == 3, f"같은 회차 5번 → 서버 요청 1번, 최신 회차는 매번 확인 ({fc.n})")
+check(fc.n == 2, f"같은 회차 5번 → 서버 요청 1번, 최신 회차는 10분 안에 1번 ({fc.n})")
+fc2 = FakeLottoClient()
+asyncio.run(L.DhLotto645(fc2).async_get_round_info(None))
+check(fc2.n == 0, "최신 회차는 다른 계정도 함께 씀(계정 수만큼 늘지 않음)")
+L.DhLotto645._latest_shared = (L.DhLotto645._latest_shared[0] - 601, L.DhLotto645._latest_shared[1])
+asyncio.run(lt.async_get_round_info(None))
+check(fc.n == 3, "10분이 지나면 최신 회차를 다시 확인(새 추첨 반영)")
 
 delays, calls = [], {"n": 0}
 

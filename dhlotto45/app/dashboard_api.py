@@ -228,7 +228,7 @@ def _clean_text(value, limit: int) -> str:
     """제어문자 제거 + 공백 정리 + 길이 제한(표시용 문자열)."""
     # 줄바꿈·탭 등 공백 제어문자는 띄어쓰기로, 나머지 제어문자는 제거
     s = "".join(" " if ch.isspace() else ch for ch in str(value or "") if ch.isprintable() or ch.isspace())
-    return " ".join(s.split())[:limit]
+    return " ".join(s.split())[:limit].strip()   # 자른 뒤 끝 공백 제거(두 번 정리해도 같게)
 
 
 def normalize_prefs(raw) -> dict:

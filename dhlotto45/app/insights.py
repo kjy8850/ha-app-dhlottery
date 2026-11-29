@@ -169,8 +169,19 @@ def luck_index(entries, today: date, acct: str = "") -> dict:
 
 
 # ---------------------------------------------------------------- monthly budget
+def _num(value, default: float = 0.0) -> float:
+    """저장 파일·요청에서 온 숫자를 안전하게: 숫자가 아니거나 무한대·NaN 이면 default."""
+    if isinstance(value, bool):
+        return default
+    try:
+        v = float(value)
+    except (TypeError, ValueError, OverflowError):
+        return default
+    return v if math.isfinite(v) else default
+
+
 def normalize_budget(value) -> int:
-    if isinstance(value, bool) or not isinstance(value, (int, float)):
+    if isinstance(value, bool) or not isinstance(value, (int, float)) or not math.isfinite(value):
         return 0
     return max(0, min(BUDGET_MAX, int(value) // 1000 * 1000))
 
@@ -181,7 +192,9 @@ def month_spend(entries, acct: str, month: str) -> int:
 
 
 def prune_pending(pending, now_ts: float) -> list:
-    return [p for p in pending or [] if isinstance(p, dict) and now_ts - float(p.get("ts") or 0) < PENDING_TTL]
+    if not isinstance(pending, list):
+        return []
+    return [p for p in pending if isinstance(p, dict) and now_ts - _num(p.get("ts"), 0.0) < PENDING_TTL]
 
 
 def budget_status(entries, pending, acct: str, now: datetime, budget: int, cost: int = 0) -> dict:
@@ -190,8 +203,8 @@ def budget_status(entries, pending, acct: str, now: datetime, budget: int, cost:
     spent = month_spend(entries, acct, month)
     last_buy = max((int(e.get("ts") or 0) for e in entries or [] if e.get("kind") == "buy" and e.get("acct") == acct),
                    default=0)
-    extra = sum(int(p.get("cost") or 0) for p in prune_pending(pending, now.timestamp())
-                if p.get("acct") == acct and p.get("month") == month and float(p.get("ts") or 0) > last_buy)
+    extra = sum(int(max(0.0, _num(p.get("cost")))) for p in prune_pending(pending, now.timestamp())
+                if p.get("acct") == acct and p.get("month") == month and _num(p.get("ts")) > last_buy)
     used = spent + extra
     out = {"month": month, "budget": budget, "used": used, "left": None, "pct": None, "blocked": False, "reason": ""}
     if budget <= 0:
@@ -275,7 +288,7 @@ def claims(entries, today: date, acct: str = "") -> list:
 
 def claim_reminders_due(claim_list, sent) -> list:
     """보낼 수령 리마인더 [(claim, stage)]. 한 번에 한 단계만(가장 가까운 단계), 보낸 단계 이상은 모두 보낸 것으로."""
-    sent = sent or {}
+    sent = sent if isinstance(sent, dict) else {}
     out = []
     for c in claim_list or []:
         if c["action"] != "visit" or c["days_left"] < 0:
@@ -291,12 +304,12 @@ def claim_reminders_due(claim_list, sent) -> list:
 
 
 def mark_claim_sent(sent: dict, claim: dict, stage: int, ts: int) -> dict:
-    sent = dict(sent or {})
+    sent = dict(sent) if isinstance(sent, dict) else {}
     for s in CLAIM_REMIND_DAYS:
         if s >= stage:
             sent[f"{claim['key']}:{s}"] = ts
     if len(sent) > 300:
-        sent = dict(sorted(sent.items(), key=lambda kv: kv[1])[-300:])
+        sent = dict(sorted(sent.items(), key=lambda kv: _num(kv[1]))[-300:])
     return sent
 
 

@@ -1,4 +1,5 @@
 import datetime
+import time
 import json
 import logging
 
@@ -159,15 +160,24 @@ class DhLotto645:
         def games(self) -> List["DhLotto645.Game"]:
             return [gd["game"] for gd in self.game_details]
 
+    LATEST_TTL = 600.0
+    _latest_shared = None   # (시각, WinningData) — 최신 회차, 모든 계정 공용
+
     def __init__(self, client: DhLotteryClient):
         """Initialize DhLotto645 class."""
         self.client = client
         self._round_cache: dict = {}
+        self._receipt_cache: dict = {}   # (주문번호, 바코드) → 추첨 끝난 영수증
 
     async def async_get_round_info(self, round_no: Optional[int] = None) -> WinningData:
-        """Get specific round lottery information. 추첨이 끝난 회차는 바뀌지 않으므로 기억해 두고 다시 묻지 않는다."""
+        """Get specific round lottery information. 추첨이 끝난 회차는 바뀌지 않으므로 기억해 두고 다시 묻지 않는다.
+        최신 회차(round_no 없음)는 모든 계정이 같으므로 10분 동안 함께 쓴다."""
         if round_no and round_no in self._round_cache:
             return self._round_cache[round_no]
+        if not round_no:
+            hit = DhLotto645._latest_shared
+            if hit and time.monotonic() - hit[0] < DhLotto645.LATEST_TTL:
+                return hit[1]
         params = {
             "_": int(datetime.datetime.now().timestamp() * 1000),
         }
@@ -197,6 +207,8 @@ class DhLotto645:
             if len(self._round_cache) > 60:
                 self._round_cache.pop(min(self._round_cache))
             self._round_cache[round_no] = data
+        if not round_no and all(data.numbers):
+            DhLotto645._latest_shared = (time.monotonic(), data)
         return data
 
     async def async_get_weekly_purchase_count(self) -> int:
@@ -400,39 +412,40 @@ class DhLotto645:
                 f"로또 구매 중 오류가 났습니다. 동행복권 구매내역을 확인한 뒤 다시 시도하세요. (원인: {str(ex)[:120]})"
             ) from ex
 
-    async def async_get_buy_history_this_week(self) -> list[BuyHistoryData]:
-        """Query purchase history for the last week. game_dtl[].rank 사용."""
-
+    async def _async_get_receipt(self, order_no: str, barcode: str) -> List[dict]:
+        """구매 1건의 게임별 번호·등수(lotto645TicketDetail). 추첨이 끝난 영수증은 바뀌지 않으므로 기억해 두고
+        다시 묻지 않는다(매시간 지난 회차 영수증을 다시 가져오지 않게)."""
+        key = (str(order_no), str(barcode))
+        if key in self._receipt_cache:
+            return [dict(d) for d in self._receipt_cache[key]]
         end_date = datetime.datetime.now()
         start_date = end_date - datetime.timedelta(days=7)
-        srch_str = start_date.strftime("%Y%m%d")
-        srch_end = end_date.strftime("%Y%m%d")
+        _resp = await self.client.async_get_with_login('mypage/lotto645TicketDetail.do',
+            params={
+                "ntslOrdrNo": order_no, "barcd": barcode,
+                "srchStrDt": start_date.strftime("%Y%m%d"), "srchEndDt": end_date.strftime("%Y%m%d"),
+                "_": int(datetime.datetime.now().timestamp() * 1000),
+            },
+        )
+        ticket = _resp.get("ticket")
+        game_dtl = ticket.get("game_dtl") if ticket else []
+        drawed = ticket.get("drawed", False) if ticket else False
+        details = [
+            {"game": DhLotto645.Game(
+                slot=g.get("idx"),
+                mode=DhLotto645SelMode.value_of(str(g.get("type", 3))),
+                numbers=g.get("num", []),
+            ), "rank": g.get("rank", 0), "drawed": drawed}
+            for g in game_dtl or []
+        ]
+        if drawed and details:
+            if len(self._receipt_cache) >= 60:
+                self._receipt_cache.pop(next(iter(self._receipt_cache)))
+            self._receipt_cache[key] = [dict(d) for d in details]
+        return details
 
-        async def async_get_receipt(
-            _order_no: str, _barcode: str
-        ) -> List[dict]:
-            """Get receipt with game-level rank from lotto645TicketDetail."""
-            _resp = await self.client.async_get_with_login('mypage/lotto645TicketDetail.do',
-                params={
-                    "ntslOrdrNo": _order_no,
-                    "barcd": _barcode,
-                    "srchStrDt": srch_str,
-                    "srchEndDt": srch_end,
-                    "_": int(datetime.datetime.now().timestamp() * 1000),
-                },
-            )
-            ticket = _resp.get("ticket")
-            game_dtl = ticket.get("game_dtl") if ticket else []
-            drawed = ticket.get("drawed", False)
-            details: List[dict] = []
-            for game in game_dtl:
-                g = DhLotto645.Game(
-                    slot=game.get("idx"),
-                    mode=DhLotto645SelMode.value_of(str(game.get("type", 3))),
-                    numbers=game.get("num", []),
-                )
-                details.append({"game": g, "rank": game.get("rank", 0), "drawed": drawed})
-            return details
+    async def async_get_buy_history_this_week(self) -> list[BuyHistoryData]:
+        """Query purchase history for the last week. game_dtl[].rank 사용."""
 
         try:
             results = await self.client.async_get_buy_list("LO40")
@@ -440,7 +453,7 @@ class DhLotto645:
             for result in results:
                 order_no = result.get("ntslOrdrNo")
                 barcode = result.get("gmInfo")
-                game_details = await async_get_receipt(order_no, barcode)
+                game_details = await self._async_get_receipt(order_no, barcode)
                 items.append(
                     DhLotto645.BuyHistoryData(
                         round_no=result.get("ltEpsd"),
@@ -460,31 +473,6 @@ class DhLotto645:
     async def async_get_buy_history_for_round(self, round_no: int) -> list[BuyHistoryData]:
         """특정 회차 구매 내역 조회. game_dtl[].rank 사용."""
 
-        end_date = datetime.datetime.now()
-        start_date = end_date - datetime.timedelta(days=7)
-        srch_str = start_date.strftime("%Y%m%d")
-        srch_end = end_date.strftime("%Y%m%d")
-
-        async def async_get_receipt(_order_no: str, _barcode: str) -> List[dict]:
-            _resp = await self.client.async_get_with_login('mypage/lotto645TicketDetail.do',
-                params={
-                    "ntslOrdrNo": _order_no, "barcd": _barcode,
-                    "srchStrDt": srch_str, "srchEndDt": srch_end,
-                    "_": int(datetime.datetime.now().timestamp() * 1000),
-                },
-            )
-            ticket = _resp.get("ticket")
-            game_dtl = ticket.get("game_dtl") if ticket else []
-            drawed = ticket.get("drawed", False)
-            return [
-                {"game": DhLotto645.Game(
-                    slot=g.get("idx"),
-                    mode=DhLotto645SelMode.value_of(str(g.get("type", 3))),
-                    numbers=g.get("num", []),
-                ), "rank": g.get("rank", 0), "drawed": drawed}
-                for g in game_dtl
-            ]
-
         try:
             results = await self.client.async_get_buy_list("LO40")
             items: List[DhLotto645.BuyHistoryData] = []
@@ -493,7 +481,7 @@ class DhLotto645:
                     continue
                 order_no = result.get("ntslOrdrNo")
                 barcode = result.get("gmInfo")
-                game_details = await async_get_receipt(order_no, barcode)
+                game_details = await self._async_get_receipt(order_no, barcode)
                 items.append(
                     DhLotto645.BuyHistoryData(
                         round_no=result.get("ltEpsd"),
@@ -515,31 +503,6 @@ class DhLotto645:
         이전 회차 = 추첨 완료된(ltWnResult != '미추첨') 건 중 가장 최근 회차.
         결과는 lotto645TicketDetail game_dtl[].rank 사용.
         """
-        end_date = datetime.datetime.now()
-        start_date = end_date - datetime.timedelta(days=7)
-        srch_str = start_date.strftime("%Y%m%d")
-        srch_end = end_date.strftime("%Y%m%d")
-
-        async def async_get_receipt(_order_no: str, _barcode: str) -> List[dict]:
-            _resp = await self.client.async_get_with_login('mypage/lotto645TicketDetail.do',
-                params={
-                    "ntslOrdrNo": _order_no, "barcd": _barcode,
-                    "srchStrDt": srch_str, "srchEndDt": srch_end,
-                    "_": int(datetime.datetime.now().timestamp() * 1000),
-                },
-            )
-            ticket = _resp.get("ticket")
-            game_dtl = ticket.get("game_dtl") if ticket else []
-            drawed = ticket.get("drawed", False)
-            return [
-                {"game": DhLotto645.Game(
-                    slot=g.get("idx"),
-                    mode=DhLotto645SelMode.value_of(str(g.get("type", 3))),
-                    numbers=g.get("num", []),
-                ), "rank": g.get("rank", 0), "drawed": drawed}
-                for g in game_dtl
-            ]
-
         results = await self.client.async_get_buy_list("LO40")
         drawn_items = [r for r in results if r.get("ltWnResult") and r.get("ltWnResult") != "미추첨"]
         if not drawn_items:
@@ -551,7 +514,7 @@ class DhLotto645:
                 continue
             order_no = result.get("ntslOrdrNo")
             barcode = result.get("gmInfo")
-            game_details = await async_get_receipt(order_no, barcode)
+            game_details = await self._async_get_receipt(order_no, barcode)
             items.append(
                 DhLotto645.BuyHistoryData(
                     round_no=result.get("ltEpsd"),

@@ -302,6 +302,7 @@ details.adv[open] > summary { margin-bottom: 4px; }
 .field { display: flex; align-items: center; justify-content: space-between; gap: 10px; padding: 6px 0; }
 .field.stack { flex-direction: column; align-items: stretch; gap: 4px; }
 .field.stack > span { font-size: 13px; color: var(--muted); }
+.field.stack select { width: 100%; box-sizing: border-box; font-size: 16px; background: var(--card); border: 1px solid var(--line); border-radius: 10px; padding: 8px 10px; color: var(--ink); }
 .field.stack input { width: 100%; box-sizing: border-box; font-size: 16px; background: var(--card); border: 1px solid var(--line); border-radius: 10px; padding: 8px 10px; color: var(--ink); }
 /* 켜고 끄는 칸: 네모 체크박스 대신 스위치(꺼짐 = 회색·손잡이 왼쪽, 켜짐 = 초록·손잡이 오른쪽) */
 input[type=checkbox] { -webkit-appearance: none; appearance: none; flex: 0 0 auto; position: relative; width: 46px; height: 26px; margin: 0;
@@ -496,7 +497,7 @@ footer { color: var(--muted); font-size: 12px; text-align: center; padding: 22px
   // ------------------------------------------------------------ i18n
   var T = {
     ko: { reload: "↻ 새로고침", settings: "설정", settingsTip: "새로고침·계정 이름·테마·언어·화면 구성", reloadHint: "최신 정보 다시 불러오기", reloaded: "새로 불러왔어요",
-      sAccNames: "계정 이름", accNamesHint: "실제 아이디 대신 보이는 이름입니다(최대 12자). HA 이벤트·로그는 계속 Account_N 으로 남습니다.",
+      sAccNames: "계정", accNamesHint: "실제 아이디 대신 보이는 이름입니다(최대 12자). HA 이벤트·로그는 계속 Account_N 으로 남습니다.",
       sBanner: "상단 배너 문구", bannerTitle: "제목", bannerHint: "비워 두면 기본 문구가 나옵니다. 한 줄 문구를 비우면 여러 응원 문구가 돌아가며 나옵니다.", lang: "EN", summary: "계정 요약", deposit: "예치금", available: "구매 가능 금액",
       login: "로그인", ok: "정상", fail: "실패", sync: "동기화", updatedAt: "마지막 갱신", buy: "구매하기",
       lottoCur: "로또 이번 회차", lottoPrev: "로또 지난 회차", penCur: "연금복권 이번 회차", penPrev: "연금복권 지난 회차",
@@ -514,7 +515,7 @@ footer { color: var(--muted); font-size: 12px; text-align: center; padding: 22px
       heroTitle: "오늘도 1등을 향해", bonus: "보너스", notLoaded: "당첨번호를 아직 불러오지 못했습니다",
       congrats: "🎉 축하합니다! 당첨 티켓이 있어요", jackpot: "🏆 1등 당첨! 축하합니다!", congratsSub: "지난 회차 결과를 확인하세요.",
       footer: "복권 구매는 만 19세 이상만 가능합니다. 구매 전 금액과 계정을 꼭 확인하세요.",
-      sTheme: "테마", sLang: "언어", sDisplay: "표시", sCards: "카드 구성", sLucky: "한 줄 문구", sAccount: "기본 계정",
+      sTheme: "테마", sLang: "언어", sDisplay: "표시", sCards: "카드 구성", sLucky: "한 줄 문구", sAccount: "처음 보여 줄 계정",
       density: "간격", comfortable: "넉넉하게", compact: "촘촘하게", ballStyle: "로또볼", glossy: "입체", flat: "평면",
       effects: "당첨 축하·애니메이션", showHero: "상단 행운 배너", luckyPh: "예: 이번 주는 내가 1등!", firstAcc: "첫 번째 계정",
       reset: "기본값으로", savedOk: "HA에 저장됨 · 모든 기기에 적용", saveFail: "저장 실패 (이 기기에만 적용됨)", close: "닫기",
@@ -616,7 +617,7 @@ footer { color: var(--muted); font-size: 12px; text-align: center; padding: 22px
       simBtn: "🔍", simTitle: "과거 당첨 시뮬레이션", simLoading: "최근 50회차 당첨 이력을 조회 중…", simNone: "최근 50회차 중 5등 이상 당첨 이력이 없습니다.",
       simFail: "시뮬레이션 실패: ", simRounds: "검사 회차", simRank: "등", simNote: "1~3등은 추정 평균 상금 기준이며, 과거 결과는 미래 당첨을 보장하지 않습니다." },
     en: { reload: "↻ Refresh", settings: "Settings", settingsTip: "Refresh, account names, theme, language, layout", reloadHint: "Load the latest data", reloaded: "Refreshed",
-      sAccNames: "Account names", accNamesHint: "Shown instead of your real ID (max 12 chars). HA events and logs keep Account_N.",
+      sAccNames: "Accounts", accNamesHint: "Shown instead of your real ID (max 12 chars). HA events and logs keep Account_N.",
       sBanner: "Banner text", bannerTitle: "Title", bannerHint: "Leave empty for the default. With no line text, cheering messages rotate.", lang: "KO", summary: "Account", deposit: "Deposit", available: "Available to buy",
       login: "Login", ok: "OK", fail: "Failed", sync: "Sync", updatedAt: "Last update", buy: "Buy tickets",
       lottoCur: "Lotto · this round", lottoPrev: "Lotto · last round", penCur: "Pension · this round", penPrev: "Pension · last round",
@@ -634,7 +635,7 @@ footer { color: var(--muted); font-size: 12px; text-align: center; padding: 22px
       heroTitle: "Aim for the jackpot", bonus: "Bonus", notLoaded: "Winning numbers not loaded yet",
       congrats: "🎉 Congratulations! You have a winning ticket", jackpot: "🏆 1st prize! Congratulations!", congratsSub: "Check last round's results.",
       footer: "You must be 19 or older to buy lottery tickets. Check the amount and account before buying.",
-      sTheme: "Theme", sLang: "Language", sDisplay: "Display", sCards: "Cards", sLucky: "Message line", sAccount: "Default account",
+      sTheme: "Theme", sLang: "Language", sDisplay: "Display", sCards: "Cards", sLucky: "Message line", sAccount: "Account shown first",
       density: "Spacing", comfortable: "Comfortable", compact: "Compact", ballStyle: "Lotto balls", glossy: "Glossy", flat: "Flat",
       effects: "Win celebration & animation", showHero: "Lucky banner", luckyPh: "e.g. This week is mine!", firstAcc: "First account",
       reset: "Reset", savedOk: "Saved to HA · applies on every device", saveFail: "Save failed (this device only)", close: "Close",
@@ -1798,8 +1799,19 @@ footer { color: var(--muted); font-size: 12px; text-align: center; padding: 22px
           h("button", { cls: "btn secondary small", type: "button", text: "✏️ " + t("rename"), "aria-label": t("renameTitle") + " (" + a.label + ")",
             onclick: function () { closeDrawer(); renameAccount(a); } })]));
       });
+      // 처음 열 계정(계정이 2개 이상일 때) — 계정 이름 바로 아래
+      if (data.accounts.length > 1) {
+        var sel = h("select", { "aria-label": t("sAccount"), onchange: function (e) { setPref("default_account", e.target.value); } },
+          [h("option", { value: "", text: t("firstAcc") })].concat(data.accounts.map(function (a) {
+            return h("option", { value: a.id, selected: prefs.default_account === a.id ? "selected" : null, text: a.label });
+          })));
+        d.appendChild(h("label", { cls: "field stack" }, [h("span", { text: t("sAccount") }), sel]));
+      }
       d.appendChild(h("div", { cls: "hint", text: t("accNamesHint") }));
     }
+    // 언어는 테마 목록(길다)보다 위에: 실수로 바꿨을 때 바로 찾을 수 있게
+    d.appendChild(h("h5", { text: t("sLang") }));
+    d.appendChild(seg("lang", [["ko", "한국어"], ["en", "English"]]));
     d.appendChild(h("h5", { text: t("sTheme") }));
     ["gBasic", "gLucky", "gNight"].forEach(function (g) {
       d.appendChild(h("div", { cls: "hint", text: t(g) }));
@@ -1808,8 +1820,6 @@ footer { color: var(--muted); font-size: 12px; text-align: center; padding: 22px
           [h("span", { cls: "sw", bg: x.sw }), prefs.lang === "en" ? x.en : x.ko]);
       })));
     });
-    d.appendChild(h("h5", { text: t("sLang") }));
-    d.appendChild(seg("lang", [["ko", "한국어"], ["en", "English"]]));
     d.appendChild(h("h5", { text: t("sDisplay") }));
     d.appendChild(h("div", { cls: "field" }, [h("span", { text: t("density") }), seg("density", [["comfortable", t("comfortable")], ["compact", t("compact")]])]));
     d.appendChild(h("div", { cls: "field" }, [h("span", { text: t("ballStyle") }), seg("ball_style", [["glossy", t("glossy")], ["flat", t("flat")]])]));
@@ -1823,14 +1833,6 @@ footer { color: var(--muted); font-size: 12px; text-align: center; padding: 22px
     lm.addEventListener("change", function () { setPref("lucky_message", lm.value); });
     d.appendChild(h("label", { cls: "field stack" }, [h("span", { text: t("sLucky") }), lm]));
     d.appendChild(h("div", { cls: "hint", text: t("bannerHint") }));
-    if (data && data.accounts.length > 1) {
-      d.appendChild(h("h5", { text: t("sAccount") }));
-      var sel = h("select", { "aria-label": t("sAccount"), onchange: function (e) { setPref("default_account", e.target.value); } },
-        [h("option", { value: "", text: t("firstAcc") })].concat(data.accounts.map(function (a) {
-          return h("option", { value: a.id, selected: prefs.default_account === a.id ? "selected" : null, text: a.label });
-        })));
-      d.appendChild(h("div", { cls: "field" }, [sel]));
-    }
     d.appendChild(h("h5", { text: t("sCards") }));
     var order = (prefs.card_order || DEFAULT_ORDER).slice(), hidden = prefs.hidden_cards || [];
     d.appendChild(h("div", { cls: "cardlist" }, order.map(function (id, i) {

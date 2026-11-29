@@ -1,6 +1,6 @@
 # -*- coding: utf-8 -*-
 """
-Lotto 45 Add-on Main Application v2.18.3
+Lotto 45 Add-on Main Application v2.18.4
 Home Assistant Add-on for DH Lottery 6/45
 v2.0.8 - Session keep-alive fix + retry path overhaul (full session reset on any error)
 """
@@ -118,7 +118,7 @@ class AccountData:
         # 대시보드에서 실행한 마지막 구매 작업 상태
         self.last_action: Optional[dict] = None
 
-APP_VERSION = "2.18.3"
+APP_VERSION = "2.18.4"
 FIXED_UPDATE_INTERVAL = 3600  # 센서 갱신 주기(초). v2.6.2 부터 설정 옵션 제거
 
 # Configuration variables
@@ -2421,8 +2421,10 @@ async def root(request: Request):
     """사이드바 대시보드(구매 내역 조회 + 구매 버튼). 데이터는 api/dashboard 에서 받는다."""
     import json as _json
     nonce = secrets.token_urlsafe(16)
-    # 직접 포트 접근에는 개인 설정을 내보내지 않는다(기본값만).
-    prefs = _load_prefs() if is_ingress_client(_client_host(request)) else normalize_prefs({})
+    # 직접 포트 접근에는 개인 설정·보안 토큰을 내보내지 않는다(기본값만, 토큰은 빈 값).
+    # CORS 가 모든 출처의 읽기를 허용하므로, 토큰을 넣으면 다른 사이트가 같은 네트워크에서 읽어 갈 수 있다.
+    ingress = is_ingress_client(_client_host(request))
+    prefs = _load_prefs() if ingress else normalize_prefs({})
     # <script type=application/json> 안에 넣으므로 <, >, & 를 유니코드 이스케이프해 태그 탈출을 막는다.
     prefs_json = (
         _json.dumps(prefs, ensure_ascii=False)
@@ -2430,7 +2432,7 @@ async def root(request: Request):
     )
     html = (
         PAGE_TEMPLATE.replace("__NONCE__", nonce)
-        .replace("__CSRF__", DASHBOARD_CSRF_TOKEN)
+        .replace("__CSRF__", DASHBOARD_CSRF_TOKEN if ingress else "")
         .replace("__VERSION__", APP_VERSION)
         .replace("__THEME__", prefs["theme"])  # 허용 목록 값만 저장됨
         .replace("__PREFS_JSON__", prefs_json)

@@ -11,6 +11,7 @@ features.py
 from __future__ import annotations
 
 import collections
+import math
 import logging
 import re
 import secrets
@@ -160,7 +161,7 @@ def normalize_settings(raw) -> dict:
     svc = str(n_in.get("service") or "").strip()
     notify["service"] = svc if NOTIFY_SERVICE_RE.match(svc) else ""
     thr = n_in.get("low_deposit_threshold")
-    if isinstance(thr, (int, float)) and not isinstance(thr, bool):
+    if isinstance(thr, (int, float)) and not isinstance(thr, bool) and math.isfinite(thr):
         notify["low_deposit_threshold"] = max(0, min(1_000_000, int(thr) // 1000 * 1000))
 
     favorites = []
