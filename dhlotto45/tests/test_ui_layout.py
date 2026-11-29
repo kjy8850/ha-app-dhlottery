@@ -245,16 +245,17 @@ async def run():
                               " gauges: c.querySelectorAll('.gauge').length, visit: c.querySelectorAll('.claim.visit').length,"
                               " fill: g ? g.style.width : '', ics: Array.from(c.querySelectorAll('button')).some(b => b.textContent.indexOf('.ics') >= 0),"
                               " guide: !!c.querySelector('[aria-controls=fold-ics-guide]'),"
-                              " budget: !!c.querySelector('.budget-edit input'), cal: !!c.querySelector('[aria-controls=fold-cal-connect]'),"
+                              " budget: !!document.querySelector('[data-card=auto] .lab-budget .budget-edit input'),"
+                              " budgetInLab: !!c.querySelector('.budget-edit'), cal: !!c.querySelector('[aria-controls=fold-cal-connect]'),"
                               " boxes: Array.from(c.querySelectorAll('.lab')).map(b => b.className),"
                               " wide: c.scrollWidth > c.clientWidth + 1 }; })())")
-            check(lab and lab["luck"] and lab["gauges"] == 2 and lab["visit"] == 1 and lab["fill"].endswith("%") and lab["ics"],
+            check(lab and lab["luck"] and lab["gauges"] == 1 and lab["visit"] == 1 and lab["fill"].endswith("%") and lab["ics"],
                   f"{name}: 럭키 랩 카드(운 지수·예산 게이지·수령 기한·캘린더) {lab}")
             check(lab and not lab["wide"], f"{name}: 럭키 랩 카드가 화면 폭 안에 들어감")
-            check(lab and [x.split()[-1] for x in lab["boxes"]] == ["lab-luck", "lab-budget", "lab-claim", "lab-cal"],
-                  f"{name}: 운 지수·월 예산·수령·캘린더가 색이 다른 상자로 구분됨 {lab and lab['boxes']}")
+            check(lab and [x.split()[-1] for x in lab["boxes"]] == ["lab-luck", "lab-claim", "lab-cal"],
+                  f"{name}: 운 지수·수령·캘린더가 색이 다른 상자로 구분됨 {lab and lab['boxes']}")
             check(lab and lab["guide"], f"{name}: 캘린더 받기 사용 안내(접기) 있음")
-            check(lab and lab["budget"] and lab["cal"], f"{name}: 카드 안 월 예산 입력칸·HA 캘린더 연결 방법")
+            check(lab and lab["budget"] and not lab["budgetInLab"] and lab["cal"], f"{name}: 월 예산은 ⏰ 자동 구매 카드에만, 럭키 랩엔 HA 캘린더 연결 방법")
             if mobile:
                 await tab.evaluate("document.querySelector('[aria-controls=fold-cal-connect]').click()")
                 cal_open = await _wait(tab, "(() => { const b = document.getElementById('fold-cal-connect');"

@@ -368,10 +368,11 @@ check(_pk.index('t("pkStep1")') < _pk.index("body.push(gridEl)") < _pk.index('t(
       "직접 고르기: ① 번호 고르기(번호판) → ② 확인하고 사기 → 글자 입력은 맨 아래 '고급'")
 check('id: "lotto-manual"' in _pk and "disabled: (!on && sel.length >= 6)" in _pk and "pk-slot" in _pk,
       "고른 번호 칸(남은 칸은 '자동')·6개 넘게 못 고름·구매는 같은 입력칸 사용")
-_auto = page[page.index("function autoCard()"):]
-_auto = _auto[:_auto.index("return card(\"auto\"")]
-check("budget" not in _auto and "nBudgetHint" not in page and "⏰" not in page[page.index('budgetWhere: "'):page.index('budgetWhere: "') + 120],
-      "월 예산은 럭키 랩 한 곳에만(⏰ 카드에서 뺌, 안내 문구도 정리)")
+_auto = page[page.index("function autoCard(acc)"):]
+_auto = _auto[:_auto.index('return card("auto", "⏰", t("auto"), ab.enabled')]
+_lab = page[page.index("  function insightCard(acc)"):page.index("  function loadInsights()")]
+check("body.push(budgetBox(acc || currentAcc()));" in _auto and "budgetBox(" not in _lab and "budget-edit" not in _lab
+      and "nBudgetHint" not in page, "월 예산은 ⏰ 자동 구매 카드 한 곳에만(럭키 랩에서 옮김)")
 check('e.setAttribute("role", "switch")' in page and "input[type=checkbox]:checked::before { transform: translateX(20px); }" in page,
       "켜고 끄는 칸은 스위치 모양 + 화면 낭독기에 '스위치'")
 check("fmtTime(calFeed.last_fetch)" in page and "last_fetch * 1000" not in page,

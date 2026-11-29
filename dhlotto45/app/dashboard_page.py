@@ -1427,6 +1427,26 @@ footer { color: var(--muted); font-size: 12px; text-align: center; padding: 22px
   function labOpt(title, tag, ok, first) {
     return h("div", { cls: "lab-opt" + (first ? " first" : "") }, [h("b", { text: title }), h("span", { cls: "tag" + (ok ? " ok" : ""), text: tag })]);
   }
+  // 💳 이번 달 예산: 구매를 막는 설정이라 ⏰ 자동 구매 카드 안에 둔다(사용액은 지금 보는 계정 기준).
+  function budgetBox(acc) {
+    var B = [], row = acc && insights ? ((insights.accounts || []).filter(function (r) { return r.id === acc.id; })[0] || {}) : {};
+    var bd = row.budget || {}, monthly = insights ? insights.budget_monthly : ((settings && settings.budget) || {}).monthly;
+    if (!monthly) B.push(h("div", { cls: "hint", text: t("budgetOff") }));
+    else if (bd.budget) {
+      var over = bd.left !== null && bd.left <= 0;
+      B.push(h("dl", { cls: "kv" }, [h("dt", { text: t("budgetUsed") + (acc ? " · " + acc.label : "") }), h("dd", { text: won(bd.used) + " / " + won(bd.budget) }),
+        h("dt", { text: t("budgetLeft") }), h("dd", { text: won(Math.max(0, bd.left)) })]));
+      B.push(gauge(bd.pct, null, over));
+      if (over) B.push(h("div", { cls: "hint", text: t("budgetOver") }));
+    }
+    var bin = h("input", { type: "text", inputmode: "numeric", value: monthly ? String(monthly) : "", placeholder: t("budgetPh"), "aria-label": t("nBudget") });
+    B.push(h("div", { cls: "budget-edit" }, [bin, h("button", { cls: "btn small", type: "button", text: t("budgetSave"), onclick: function () {
+      var v = Number(String(bin.value).replace(/[^0-9]/g, "")) || 0;
+      saveSettings({ budget: { monthly: v } }, function (ok) { if (ok) { toast(t("budgetSaved"), "ok"); loadInsights().then(render); } });
+    } })]));
+    B.push(h("div", { cls: "hint", text: t("budgetWhere") }));
+    return labBox("budget", "💳", t("budgetTitle") + (bd.month ? " · " + bd.month : ""), t("labBudgetSub"), B);
+  }
   function insightCard(acc) {
     var body = [h("div", { cls: "lab-scope" }, [h("span", { cls: "hint", text: t("labScope") }),
       h("div", { cls: "seg" }, [["acc", t("statThis")], ["all", t("statAll")]].map(function (o) {
@@ -1449,27 +1469,7 @@ footer { color: var(--muted); font-size: 12px; text-align: center; padding: 22px
     L.push(h("div", { cls: "hint mt8", text: t("luckNote") }));
     body.push(labBox("luck", "🍀", t("luckTitle"), t("labLuckSub"), L));
 
-    // 2) 월 예산 (계정별이라 '이 계정'에서만)
-    if (insightScope === "acc") {
-      var B = [], bd = row.budget || {};
-      if (!insights.budget_monthly) B.push(h("div", { cls: "hint", text: t("budgetOff") }));
-      else {
-        var over = bd.left !== null && bd.left <= 0;
-        B.push(h("dl", { cls: "kv" }, [h("dt", { text: t("budgetUsed") }), h("dd", { text: won(bd.used) + " / " + won(bd.budget) }),
-          h("dt", { text: t("budgetLeft") }), h("dd", { text: won(Math.max(0, bd.left)) })]));
-        B.push(gauge(bd.pct, null, over));
-        if (over) B.push(h("div", { cls: "hint", text: t("budgetOver") }));
-      }
-      var bin = h("input", { type: "text", inputmode: "numeric", value: insights.budget_monthly ? String(insights.budget_monthly) : "", placeholder: t("budgetPh"), "aria-label": t("nBudget") });
-      B.push(h("div", { cls: "budget-edit" }, [bin, h("button", { cls: "btn small", type: "button", text: t("budgetSave"), onclick: function () {
-        var v = Number(String(bin.value).replace(/[^0-9]/g, "")) || 0;
-        saveSettings({ budget: { monthly: v } }, function (ok) { if (ok) { toast(t("budgetSaved"), "ok"); loadInsights().then(render); } });
-      } })]));
-      B.push(h("div", { cls: "hint", text: t("budgetWhere") }));
-      body.push(labBox("budget", "💳", t("budgetTitle") + (bd.month ? " · " + bd.month : ""), t("labBudgetSub"), B));
-    }
-
-    // 3) 당첨금 수령
+    // 2) 당첨금 수령
     var C = [];
     var cl = (insights.claims || []).filter(function (x) { return (insightScope === "all" || x.acct === acc.id) && x.days_left >= -30; });
     var visit = cl.filter(function (x) { return x.action === "visit"; });
@@ -1483,7 +1483,7 @@ footer { color: var(--muted); font-size: 12px; text-align: center; padding: 22px
     if (visit.length) C.push(h("div", { cls: "hint mt8", text: t("claimVisit") }));
     body.push(labBox("claim", "💰", t("claimTitle"), t("labClaimSub"), C));
 
-    // 4) 캘린더: ① HA 캘린더(자동 갱신) ② 휴대폰 캘린더 파일(직접 다시 받기)
+    // 3) 캘린더: ① HA 캘린더(자동 갱신) ② 휴대폰 캘린더 파일(직접 다시 받기)
     var K = [labOpt("① " + t("calHaT"), t("calAuto"), true, true), h("div", { cls: "hint", text: t("calHaHint") })];
     if (calFeed) {
       K.push(calFeed.last_fetch ? h("div", { cls: "okline", text: t("calStatusOk") + fmtTime(calFeed.last_fetch) })
@@ -1534,7 +1534,7 @@ footer { color: var(--muted); font-size: 12px; text-align: center; padding: 22px
 
   // ------------------------------------------------------------ auto-buy & notifications
   function dayNames() { return t("dayNames").split(","); }
-  function autoCard() {
+  function autoCard(acc) {
     if (!settings) return card("auto", "⏰", t("auto"), "", [h("div", { cls: "empty", text: "…" })]);
     var ab = settings.auto_buy, nt = settings.notify, body = [], dn = dayNames();
     var master = h("input", { type: "checkbox", checked: ab.enabled ? "checked" : null, "aria-label": t("autoMaster"), onchange: function (e) {
@@ -1580,6 +1580,7 @@ footer { color: var(--muted); font-size: 12px; text-align: center; padding: 22px
     } })]));
     body.push(h("div", { cls: "hint", text: "🛡️ " + t("autoGuard") }));
     foldTail(body, addStart, "schedule-add", t("foldSchedule"));
+    body.push(budgetBox(acc || currentAcc()));
 
     var notifyStart = body.length;
     function ntog(key, label) {
