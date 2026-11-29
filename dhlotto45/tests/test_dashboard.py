@@ -149,6 +149,14 @@ check(D.normalize_prefs({"density": "compact", "ball_style": "flat"})["ball_styl
 lm = D.normalize_prefs({"lucky_message": "  1등\n\t가자!! " + "가" * 60})["lucky_message"]
 check(lm.startswith("1등 가자!!") and len(lm) == D.LUCKY_MESSAGE_MAX and "\n" not in lm, "행운 문구 정리·길이 제한")
 check(D.normalize_prefs({"lucky_message": 123})["lucky_message"] == "123", "문구 숫자 → 문자열")
+ht = D.normalize_prefs({"hero_title": "  우리집 로또 \n파이팅 🍀 " + "가" * 40})["hero_title"]
+check(ht.startswith("우리집 로또 파이팅 🍀") and len(ht) <= D.HERO_TITLE_MAX and "\n" not in ht, f"배너 제목: 줄바꿈 정리·30자 제한 ({ht!r})")
+check(D.normalize_prefs({})["hero_title"] == "" and D.normalize_prefs({"hero_title": None})["hero_title"] == "", "배너 제목 기본값은 빈 값(기본 문구)")
+_page = open(os.path.join(os.path.dirname(os.path.abspath(__file__)), "..", "app", "dashboard_page.py"), encoding="utf-8").read()
+_hdr = _page[_page.index("<header>"):_page.index("</header>")]
+check('id="btn-settings"' in _hdr and "btn-lang" not in _hdr and "btn-reload" not in _hdr and "btn-theme" not in _hdr,
+      "상단은 ⚙️ 설정 버튼 하나(새로고침·테마·언어·이름 바꾸기는 설정 안으로)")
+check('prefs.hero_title || (t("heroTitle") + " 🏆")' in _page and 'setPref("hero_title"' in _page, "배너 제목을 설정에서 바꾸면 화면에 반영")
 check(D.normalize_prefs({"default_account": "account_2"})["default_account"] == "account_2", "기본 계정 별칭")
 for bad in ("sampleid01", "account_", "account_x", "account_1234567", 5):
     check(D.normalize_prefs({"default_account": bad})["default_account"] == "", f"기본 계정 거부 {bad!r}")

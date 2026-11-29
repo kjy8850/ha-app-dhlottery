@@ -300,6 +300,9 @@ details.adv[open] > summary { margin-bottom: 4px; }
 .seg button { border: 0; background: transparent; padding: 6px 12px; cursor: pointer; }
 .seg button[aria-pressed="true"] { background: var(--accent); color: var(--accent-ink); }
 .field { display: flex; align-items: center; justify-content: space-between; gap: 10px; padding: 6px 0; }
+.field.stack { flex-direction: column; align-items: stretch; gap: 4px; }
+.field.stack > span { font-size: 13px; color: var(--muted); }
+.field.stack input { width: 100%; box-sizing: border-box; font-size: 16px; background: var(--card); border: 1px solid var(--line); border-radius: 10px; padding: 8px 10px; color: var(--ink); }
 /* 켜고 끄는 칸: 네모 체크박스 대신 스위치(꺼짐 = 회색·손잡이 왼쪽, 켜짐 = 초록·손잡이 오른쪽) */
 input[type=checkbox] { -webkit-appearance: none; appearance: none; flex: 0 0 auto; position: relative; width: 46px; height: 26px; margin: 0;
   border-radius: 999px; background: var(--line); border: 1px solid color-mix(in srgb, var(--muted) 40%, transparent); cursor: pointer;
@@ -459,12 +462,10 @@ footer { color: var(--muted); font-size: 12px; text-align: center; padding: 22px
 </head>
 <body>
 <header><div class="bar">
-  <div class="brand"><img class="logo-img" src="static/img/logo.webp" alt="" width="34" height="34"><span>LotTo</span><span class="ver">v__VERSION__</span></div>
+  <div class="brand"><img class="logo-img" src="static/img/logo.webp?v=__VERSION__" alt="" width="34" height="34"><span>LotTo</span><span class="ver">v__VERSION__</span></div>
   <div class="tabs" id="tabs" role="tablist"></div>
   <span class="spacer"></span>
-  <button class="tool" id="btn-lang" type="button"></button>
-  <button class="tool" id="btn-theme" type="button"><span class="sw" id="theme-sw"></span><span id="theme-name"></span></button>
-  <button class="tool" id="btn-reload" type="button"></button>
+  <button class="tool" id="btn-settings" type="button" aria-haspopup="dialog"><span aria-hidden="true">⚙️</span><span id="settings-label"></span></button>
 </div></header>
 <main>
   <section class="hero" id="hero"></section>
@@ -493,7 +494,9 @@ footer { color: var(--muted); font-size: 12px; text-align: center; padding: 22px
 
   // ------------------------------------------------------------ i18n
   var T = {
-    ko: { reload: "↻ 새로고침", settings: "설정", lang: "EN", summary: "계정 요약", deposit: "예치금", available: "구매 가능 금액",
+    ko: { reload: "↻ 새로고침", settings: "설정", settingsTip: "새로고침·계정 이름·테마·언어·화면 구성", reloadHint: "최신 정보 다시 불러오기", reloaded: "새로 불러왔어요",
+      sAccNames: "계정 이름", accNamesHint: "실제 아이디 대신 보이는 이름입니다(최대 12자). HA 이벤트·로그는 계속 Account_N 으로 남습니다.",
+      sBanner: "상단 배너 문구", bannerTitle: "제목", bannerHint: "비워 두면 기본 문구가 나옵니다. 한 줄 문구를 비우면 여러 응원 문구가 돌아가며 나옵니다.", lang: "EN", summary: "계정 요약", deposit: "예치금", available: "구매 가능 금액",
       login: "로그인", ok: "정상", fail: "실패", sync: "동기화", updatedAt: "마지막 갱신", buy: "구매하기",
       lottoCur: "로또 이번 회차", lottoPrev: "로또 지난 회차", penCur: "연금복권 이번 회차", penPrev: "연금복권 지난 회차",
       winning: "최신 당첨번호", none: "구매 내역 없음", weekly: "주간", games: "게임", tickets: "매", round: "회",
@@ -510,7 +513,7 @@ footer { color: var(--muted); font-size: 12px; text-align: center; padding: 22px
       heroTitle: "오늘도 1등을 향해", bonus: "보너스", notLoaded: "당첨번호를 아직 불러오지 못했습니다",
       congrats: "🎉 축하합니다! 당첨 티켓이 있어요", jackpot: "🏆 1등 당첨! 축하합니다!", congratsSub: "지난 회차 결과를 확인하세요.",
       footer: "복권 구매는 만 19세 이상만 가능합니다. 구매 전 금액과 계정을 꼭 확인하세요.",
-      sTheme: "테마", sLang: "언어", sDisplay: "표시", sCards: "카드 구성", sLucky: "나만의 행운 문구", sAccount: "기본 계정",
+      sTheme: "테마", sLang: "언어", sDisplay: "표시", sCards: "카드 구성", sLucky: "한 줄 문구", sAccount: "기본 계정",
       density: "간격", comfortable: "넉넉하게", compact: "촘촘하게", ballStyle: "로또볼", glossy: "입체", flat: "평면",
       effects: "당첨 축하·애니메이션", showHero: "상단 행운 배너", luckyPh: "예: 이번 주는 내가 1등!", firstAcc: "첫 번째 계정",
       reset: "기본값으로", savedOk: "HA에 저장됨 · 모든 기기에 적용", saveFail: "저장 실패 (이 기기에만 적용됨)", close: "닫기",
@@ -611,7 +614,9 @@ footer { color: var(--muted); font-size: 12px; text-align: center; padding: 22px
       pkTyped: "⌨️ 번호를 글자로 입력하기 (고급)",
       simBtn: "🔍", simTitle: "과거 당첨 시뮬레이션", simLoading: "최근 50회차 당첨 이력을 조회 중…", simNone: "최근 50회차 중 5등 이상 당첨 이력이 없습니다.",
       simFail: "시뮬레이션 실패: ", simRounds: "검사 회차", simRank: "등", simNote: "1~3등은 추정 평균 상금 기준이며, 과거 결과는 미래 당첨을 보장하지 않습니다." },
-    en: { reload: "↻ Refresh", settings: "Settings", lang: "KO", summary: "Account", deposit: "Deposit", available: "Available to buy",
+    en: { reload: "↻ Refresh", settings: "Settings", settingsTip: "Refresh, account names, theme, language, layout", reloadHint: "Load the latest data", reloaded: "Refreshed",
+      sAccNames: "Account names", accNamesHint: "Shown instead of your real ID (max 12 chars). HA events and logs keep Account_N.",
+      sBanner: "Banner text", bannerTitle: "Title", bannerHint: "Leave empty for the default. With no line text, cheering messages rotate.", lang: "KO", summary: "Account", deposit: "Deposit", available: "Available to buy",
       login: "Login", ok: "OK", fail: "Failed", sync: "Sync", updatedAt: "Last update", buy: "Buy tickets",
       lottoCur: "Lotto · this round", lottoPrev: "Lotto · last round", penCur: "Pension · this round", penPrev: "Pension · last round",
       winning: "Latest winning numbers", none: "No tickets", weekly: "Week", games: "games", tickets: " tickets", round: "",
@@ -628,7 +633,7 @@ footer { color: var(--muted); font-size: 12px; text-align: center; padding: 22px
       heroTitle: "Aim for the jackpot", bonus: "Bonus", notLoaded: "Winning numbers not loaded yet",
       congrats: "🎉 Congratulations! You have a winning ticket", jackpot: "🏆 1st prize! Congratulations!", congratsSub: "Check last round's results.",
       footer: "You must be 19 or older to buy lottery tickets. Check the amount and account before buying.",
-      sTheme: "Theme", sLang: "Language", sDisplay: "Display", sCards: "Cards", sLucky: "My lucky message", sAccount: "Default account",
+      sTheme: "Theme", sLang: "Language", sDisplay: "Display", sCards: "Cards", sLucky: "Message line", sAccount: "Default account",
       density: "Spacing", comfortable: "Comfortable", compact: "Compact", ballStyle: "Lotto balls", glossy: "Glossy", flat: "Flat",
       effects: "Win celebration & animation", showHero: "Lucky banner", luckyPh: "e.g. This week is mine!", firstAcc: "First account",
       reset: "Reset", savedOk: "Saved to HA · applies on every device", saveFail: "Save failed (this device only)", close: "Close",
@@ -891,11 +896,8 @@ footer { color: var(--muted); font-size: 12px; text-align: center; padding: 22px
     root.classList.toggle("flat", prefs.ball_style === "flat");
     root.classList.toggle("noeffects", prefs.effects === false);
     root.setAttribute("lang", prefs.lang === "en" ? "en" : "ko");
-    document.getElementById("theme-sw").style.background = th.sw;
-    document.getElementById("theme-name").textContent = prefs.lang === "en" ? th.en : th.ko;
-    document.getElementById("btn-theme").setAttribute("title", t("settings"));
-    document.getElementById("btn-lang").textContent = t("lang");
-    document.getElementById("btn-reload").textContent = t("reload");
+    document.getElementById("settings-label").textContent = t("settings");
+    document.getElementById("btn-settings").setAttribute("title", t("settingsTip"));
     document.getElementById("footer").textContent = t("footer");
     document.getElementById("m-cancel").textContent = t("cancel");
     document.getElementById("m-ok").textContent = t("confirm");
@@ -924,7 +926,7 @@ footer { color: var(--muted); font-size: 12px; text-align: center; padding: 22px
     if (hero.hidden) return;
     var counts = [h("div", { cls: "count" }, [h("div", { cls: "k", text: "🎱 " + t("nextLotto") }), h("div", { cls: "v", id: "cd-lotto", text: fmtLeft(nextDraw(6, 20, 35)) })])];
     if (!data || data.pension_enabled) counts.push(h("div", { cls: "count" }, [h("div", { cls: "k", text: "🎟️ " + t("nextPension") }), h("div", { cls: "v", id: "cd-pension", text: fmtLeft(nextDraw(4, 19, 5)) })]));
-    hero.appendChild(h("div", null, [h("h2", { text: t("heroTitle") + " 🏆" }), h("div", { cls: "msg", id: "hero-msg", text: luckyMsg() }), h("div", { cls: "counts" }, counts)]));
+    hero.appendChild(h("div", null, [h("h2", { text: prefs.hero_title || (t("heroTitle") + " 🏆") }), h("div", { cls: "msg", id: "hero-msg", text: luckyMsg() }), h("div", { cls: "counts" }, counts)]));
     var right = h("div", { cls: "hero-right" });
     var la = at(acc, "lotto645_winning_numbers");
     if ((la.numbers || []).length) {
@@ -1688,8 +1690,6 @@ footer { color: var(--muted); font-size: 12px; text-align: center; padding: 22px
         onclick: function () { current = a.id; render(); } }, [h("span", { cls: "dot " + (a.logged_in ? "on" : "off") }), a.label]));
     });
     var acc = currentAcc();
-    tabs.appendChild(h("button", { cls: "tab rename", type: "button", text: "✏️ " + t("rename"), title: t("renameTitle"),
-      "aria-label": t("renameTitle") + " (" + acc.label + ")", onclick: function () { renameAccount(acc); } }));
     renderHero(acc);
     renderCelebrate(acc);
     if (data.starting) notes.appendChild(h("div", { cls: "notice", text: t("starting") }));
@@ -1788,6 +1788,17 @@ footer { color: var(--muted); font-size: 12px; text-align: center; padding: 22px
     var d = document.getElementById("drawer"), scroll = d.scrollTop; d.textContent = "";
     d.appendChild(h("div", { cls: "field" }, [h("h4", { id: "d-title", text: "⚙️ " + t("settings") }), h("button", { cls: "mini", type: "button", text: t("close"), onclick: closeDrawer })]));
     d.appendChild(h("div", { cls: "saved", id: "saved", text: saveState === "ok" ? t("savedOk") : saveState === "fail" ? t("saveFail") : "" }));
+    d.appendChild(h("div", { cls: "field" }, [h("span", { cls: "hint", text: t("reloadHint") }),
+      h("button", { cls: "btn secondary small", type: "button", text: t("reload"), onclick: function () { closeDrawer(); load(); toast(t("reloaded"), "ok"); } })]));
+    if (data && data.accounts.length) {
+      d.appendChild(h("h5", { text: t("sAccNames") }));
+      data.accounts.forEach(function (a) {
+        d.appendChild(h("div", { cls: "field" }, [h("span", { text: a.label + (a.label !== a.default_label && a.default_label ? " (" + a.default_label + ")" : "") }),
+          h("button", { cls: "btn secondary small", type: "button", text: "✏️ " + t("rename"), "aria-label": t("renameTitle") + " (" + a.label + ")",
+            onclick: function () { closeDrawer(); renameAccount(a); } })]));
+      });
+      d.appendChild(h("div", { cls: "hint", text: t("accNamesHint") }));
+    }
     d.appendChild(h("h5", { text: t("sTheme") }));
     ["gBasic", "gLucky", "gNight"].forEach(function (g) {
       d.appendChild(h("div", { cls: "hint", text: t(g) }));
@@ -1803,10 +1814,14 @@ footer { color: var(--muted); font-size: 12px; text-align: center; padding: 22px
     d.appendChild(h("div", { cls: "field" }, [h("span", { text: t("ballStyle") }), seg("ball_style", [["glossy", t("glossy")], ["flat", t("flat")]])]));
     d.appendChild(toggle("effects", t("effects")));
     d.appendChild(toggle("show_hero", t("showHero")));
-    d.appendChild(h("h5", { text: t("sLucky") }));
+    d.appendChild(h("h5", { text: t("sBanner") }));
+    var ht = h("input", { type: "text", maxlength: "30", value: prefs.hero_title || "", placeholder: t("heroTitle") + " 🏆", "aria-label": t("bannerTitle") });
+    ht.addEventListener("change", function () { setPref("hero_title", ht.value.trim()); });
+    d.appendChild(h("label", { cls: "field stack" }, [h("span", { text: t("bannerTitle") }), ht]));
     var lm = h("input", { type: "text", maxlength: "40", value: prefs.lucky_message || "", placeholder: t("luckyPh"), "aria-label": t("sLucky") });
     lm.addEventListener("change", function () { setPref("lucky_message", lm.value); });
-    d.appendChild(h("div", { cls: "field" }, [lm]));
+    d.appendChild(h("label", { cls: "field stack" }, [h("span", { text: t("sLucky") }), lm]));
+    d.appendChild(h("div", { cls: "hint", text: t("bannerHint") }));
     if (data && data.accounts.length > 1) {
       d.appendChild(h("h5", { text: t("sAccount") }));
       var sel = h("select", { "aria-label": t("sAccount"), onchange: function (e) { setPref("default_account", e.target.value); } },
@@ -1830,7 +1845,7 @@ footer { color: var(--muted); font-size: 12px; text-align: center; padding: 22px
     d.appendChild(h("div", { cls: "field" }, [h("button", { cls: "btn secondary small", type: "button", text: t("diag"), onclick: copyDiag })]));
     d.appendChild(h("div", { cls: "field" }, [h("span"), h("button", { cls: "btn secondary", type: "button", text: t("reset"), onclick: function () {
       prefs = { theme: "system", lang: prefs.lang || "ko", density: "comfortable", ball_style: "glossy", effects: true, show_hero: true,
-        lucky_message: "", default_account: "", hidden_cards: [] };
+        hero_title: "", lucky_message: "", default_account: "", hidden_cards: [] };
       setPref("card_order", DEFAULT_ORDER.slice());
     } })]));
     d.scrollTop = scroll;
@@ -1842,9 +1857,7 @@ footer { color: var(--muted); font-size: 12px; text-align: center; padding: 22px
   document.getElementById("modal").addEventListener("click", function (e) { if (e.target.id === "modal") closeModal(); });
   document.getElementById("drawer-bg").addEventListener("click", closeDrawer);
   document.addEventListener("keydown", function (e) { if (e.key === "Escape") { closeModal(); closeDrawer(); } });
-  document.getElementById("btn-reload").addEventListener("click", load);
-  document.getElementById("btn-theme").addEventListener("click", openDrawer);
-  document.getElementById("btn-lang").addEventListener("click", function () { setPref("lang", prefs.lang === "en" ? "ko" : "en"); });
+  document.getElementById("btn-settings").addEventListener("click", openDrawer);
   applyPrefs();
   render();
   load();

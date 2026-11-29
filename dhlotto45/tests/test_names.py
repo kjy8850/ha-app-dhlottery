@@ -147,7 +147,8 @@ check(code == 200 and body["account_names"] == {"account_2": "엄마"} and M._al
 # ------------------------------------------------ 4. 화면
 print("[화면]")
 page = open(os.path.join(HERE, "..", "app", "dashboard_page.py"), encoding="utf-8").read()
-check("function renameAccount(acc)" in page and 'cls: "tab rename"' in page, "계정 탭 옆 '이름 바꾸기' 버튼")
+check("function renameAccount(acc)" in page and "onclick: function () { closeDrawer(); renameAccount(a); }" in page and 'cls: "tab rename"' not in page,
+      "⚙️ 설정 안 '계정 이름'에서 계정마다 이름 바꾸기")
 check('maxlength: "12"' in page[page.index("function renameAccount"):], "입력 12자 제한")
 check('"default_label": _stable_aliases()[username][1]' in open(os.path.join(HERE, "..", "app", "main.py"), encoding="utf-8").read(),
       "대시보드에 기본 이름도 전달(되돌리기 안내)")

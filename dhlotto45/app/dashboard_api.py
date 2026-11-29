@@ -204,6 +204,7 @@ THEMES = (
 CARD_IDS = ("summary", "buy", "receipt", "favorites", "lotto_current", "lotto_prev", "pension_current", "pension_prev",
             "winning", "numstats", "stats", "insight", "auto")
 LUCKY_MESSAGE_MAX = 40
+HERO_TITLE_MAX = 30
 # 자주 안 쓰는 카드는 처음에 접어 둔다(제목만 보이고 누르면 펼쳐짐).
 DEFAULT_COLLAPSED = ("receipt", "winning", "numstats", "stats", "auto")
 
@@ -214,6 +215,7 @@ DEFAULT_PREFS = {
     "ball_style": "glossy",       # glossy | flat
     "effects": True,              # 당첨 축하·반짝임 애니메이션
     "show_hero": True,            # 상단 행운 배너
+    "hero_title": "",             # 상단 배너 제목(비우면 '오늘도 1등을 향해 🏆')
     "lucky_message": "",          # 나만의 행운 문구(비우면 기본 문구 순환)
     "default_account": "",        # account_N (비우면 첫 계정)
     "card_order": list(CARD_IDS),
@@ -247,6 +249,7 @@ def normalize_prefs(raw) -> dict:
     for key in ("effects", "show_hero"):
         if isinstance(p.get(key), bool):
             out[key] = p[key]
+    out["hero_title"] = _clean_text(p.get("hero_title"), HERO_TITLE_MAX)
     out["lucky_message"] = _clean_text(p.get("lucky_message"), LUCKY_MESSAGE_MAX)
     acc = str(p.get("default_account") or "")
     out["default_account"] = acc if (acc.startswith("account_") and acc[8:].isdigit() and len(acc) <= 12) else ""
