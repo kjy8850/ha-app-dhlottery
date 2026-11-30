@@ -179,6 +179,51 @@ cfg["account_names"]["account_2"] = "변조"
 check(M._aliases()["sampleid02"][1] == "할머니", "돌려받은 설정을 바꿔도 기억한 값은 그대로(복사본)")
 M._read_json = _orig_read
 
+# ------------------------------------------------ 3-2. 구매 완료 알림에 이번 주 누적
+print("[구매 알림 누적]")
+import time as _time  # noqa: E402
+acc1 = M.accounts["sampleid01"]
+_week = {"n": 0}
+
+
+async def fake_buy(account, button_id):
+    _week["n"] += 1
+    now = _time.time() + 0.001
+    account.sensor_cache["lotto45_purchase_error"] = {"state": "없음", "attributes": {}, "ts": now}
+    account.sensor_cache["lotto45_latest_purchase"] = {"state": 1253, "attributes": {}, "ts": now}
+    account.sensor_cache["lotto45_weekly_purchase_count"] = {"state": _week["n"], "attributes": {}, "ts": now}
+
+
+_orig_buy = M.execute_button_purchase
+M.execute_button_purchase = fake_buy
+sent_msgs = []
+
+
+async def fake_after(acc_label, action, label, status, message, source):
+    sent_msgs.append(F.purchase_message(acc_label, label, status, message, source))
+
+
+_orig_after, _orig_spawn = M._after_purchase, M._spawn
+M._after_purchase = fake_after
+M._spawn = lambda coro: asyncio.get_event_loop().create_task(coro)
+
+
+async def five_presses():
+    for _ in range(5):
+        await M._run_dashboard_action(acc1, "lotto_auto_1", "로또 1매 자동", "button")
+        await asyncio.sleep(0)
+
+
+asyncio.run(five_presses())
+bodies = [b for _t, b in sent_msgs]
+check(len(bodies) == 5 and bodies[-1] == "로또 1매 자동 · 구매 완료: 1253회 · 이번 주 5/5매 [버튼]", f"마지막 알림 하나로 이번 주 5매를 알 수 있음 ({bodies[-1:]})")
+check(bodies[0].endswith("이번 주 1/5매 [버튼]") and bodies[2].endswith("이번 주 3/5매 [버튼]"), "매번 누적이 늘어남")
+check(acc1.last_action["message"].endswith("이번 주 5/5매"), "대시보드 구매 상태에도 누적 표시")
+acc1.sensor_cache["lotto45_weekly_purchase_count"]["ts"] = 0  # 오래된 값
+check(M._lotto_success_message(acc1, "구매 완료: 1253", _time.time()) == "구매 완료: 1253회", "구매 뒤 다시 읽지 못한 오래된 누적은 붙이지 않음")
+check(M._lotto_success_message(acc1, "구매 완료", 0) == "구매 완료 · 이번 주 5/5매", "회차가 없어도 누적은 붙음")
+M.execute_button_purchase, M._after_purchase, M._spawn = _orig_buy, _orig_after, _orig_spawn
+
 # ------------------------------------------------ 4. 화면
 print("[화면]")
 page = open(os.path.join(HERE, "..", "app", "dashboard_page.py"), encoding="utf-8").read()

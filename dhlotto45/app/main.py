@@ -1,6 +1,6 @@
 # -*- coding: utf-8 -*-
 """
-Lotto 45 Add-on Main Application v2.18.4
+Lotto 45 Add-on Main Application v2.18.5
 Home Assistant Add-on for DH Lottery 6/45
 v2.0.8 - Session keep-alive fix + retry path overhaul (full session reset on any error)
 """
@@ -118,7 +118,7 @@ class AccountData:
         # 대시보드에서 실행한 마지막 구매 작업 상태
         self.last_action: Optional[dict] = None
 
-APP_VERSION = "2.18.4"
+APP_VERSION = "2.18.5"
 FIXED_UPDATE_INTERVAL = 3600  # 센서 갱신 주기(초). v2.6.2 부터 설정 옵션 제거
 
 # Configuration variables
@@ -2557,6 +2557,27 @@ def _sync_manual_text(username: str, text_id: str, value: str) -> None:
             logger.warning(f"[DASH] 수동 번호 MQTT 동기화 실패: {e}")
 
 
+def _lotto_success_message(account: AccountData, message: str, started: float) -> str:
+    """로또 구매 완료 문구에 회차 표시와 이번 주 누적을 붙인다: '구매 완료: 1253회 · 이번 주 3/5매'.
+
+    HA 알림은 계정마다 한 칸이라 1매씩 여러 번 사면 앞 알림이 덮어써진다. 누적을 적어 두면 마지막 알림
+    하나로 이번 주에 몇 매 샀는지 알 수 있다. 구매 직후 다시 읽은 값(시작 이후 갱신)만 쓴다.
+    """
+    import re as _re
+    m = _re.fullmatch(r"구매 완료: (\d+)", message or "")
+    if m:
+        message = f"구매 완료: {m.group(1)}회"
+    wk = account.sensor_cache.get("lotto45_weekly_purchase_count") or {}
+    try:
+        fresh = float(wk.get("ts") or 0) >= started
+        count = int(float(wk.get("state")))
+    except (TypeError, ValueError):
+        fresh, count = False, -1
+    if fresh and 0 <= count <= WEEKLY_LOTTO_LIMIT:
+        message = f"{message} · 이번 주 {count}/{WEEKLY_LOTTO_LIMIT}매"
+    return message
+
+
 async def _run_dashboard_action(account: AccountData, action: str, label: str, source: str = "dashboard") -> None:
     """구매 작업 실행(대시보드·MQTT 버튼·정기 자동 구매 공용) → account.last_action 에 결과 기록.
 
@@ -2577,6 +2598,8 @@ async def _run_dashboard_action(account: AccountData, action: str, label: str, s
         status, message = judge_outcome(
             account.sensor_cache.get(err_key), started, account.sensor_cache.get(ok_key)
         )
+        if status == "success" and action in LOTTO_ACTIONS:
+            message = _lotto_success_message(account, message, started)
     except Exception as e:  # noqa: BLE001
         logger.error(f"[DASH][{mask_username(account.username)}] {action} 실패: {e}", exc_info=True)
         status, message = "error", str(e)[:255]
