@@ -1,5 +1,11 @@
 # DH Lottery Home Assistant Add-on
 
+> **안내 — HACS 통합(`kr_lottery_kit`)으로 이전되었습니다**
+>
+> 로또 6/45 구매 및 로또·연금복권 당첨조회·원장·통계·12테마 대시보드 기능은 별도 애드온 없이 동작하는 HACS 통합 **[KR Lottery Kit (`redchupa/kr_lottery_kit`)](https://github.com/redchupa/kr_lottery_kit)**으로 이전되었습니다.
+> 기존 사용자 보호와 선택형 연금복권 720+ Companion Worker 용도를 위해 이 저장소는 공개(Public) 상태로 유지하지만, 앞으로 추가 기능 업데이트나 패치는 진행하지 않습니다.
+> 신규 설치나 HACS 전환을 원하시면 HACS에서 **KR Lottery Kit**을 설치해 주세요.
+
 [![Home Assistant에 앱 저장소 추가](https://my.home-assistant.io/badges/supervisor_add_addon_repository.svg)](https://my.home-assistant.io/redirect/supervisor_add_addon_repository/?repository_url=https%3A%2F%2Fgithub.com%2Fredchupa%2Fha-app-dhlottery)
 
 [![Unit Tests](https://github.com/redchupa/ha-app-dhlottery/actions/workflows/ci.yml/badge.svg)](https://github.com/redchupa/ha-app-dhlottery/actions/workflows/ci.yml)
