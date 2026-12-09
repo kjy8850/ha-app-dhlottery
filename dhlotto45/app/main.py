@@ -1454,10 +1454,13 @@ async def update_prev_round_result_sensors_for_account(account: AccountData):
                 ltwn_result = game_info["result"] or "낙첨"
                 numbers_str = ", ".join(map(str, game.numbers))
                 result_icon, result_color = _ltwn_result_to_icon_color(ltwn_result)
+                # 포크 수정(451063d): 영수증 슬롯 문자는 주문 단위로 A부터 다시 매겨져 여러 건 구매 시 A가 겹친다.
+                # 표시는 집계 순번(i) 기준 문자로 다시 매긴다.
+                display_slot = chr(64 + i)
 
                 await publish_sensor_for_account(account, f"lotto45_prev_game_{i}", numbers_str, {
-                    "slot": game.slot,
-                    "슬롯": game.slot,
+                    "slot": display_slot,
+                    "슬롯": display_slot,
                     "mode": str(game.mode),
                     "선택": str(game.mode),
                     "numbers": game.numbers,
@@ -1968,9 +1971,12 @@ async def update_sensors_for_account(account: AccountData, force: bool = False):
                         game = game_info["game"]
                         round_no = game_info["round_no"]
                         numbers_str = ", ".join(map(str, game.numbers))
+                        # 포크 수정(451063d): 영수증 슬롯 문자는 주문 단위로 A부터 다시 매겨져 여러 건 구매 시 A가 겹친다.
+                        # 표시는 집계 순번(i) 기준 문자로 다시 매긴다.
+                        display_slot = chr(64 + i)
                         await publish_sensor_for_account(account, f"lotto45_game_{i}", numbers_str, {
-                            "slot": game.slot,
-                            "슬롯": game.slot,
+                            "slot": display_slot,
+                            "슬롯": display_slot,
                             "mode": str(game.mode),
                             "선택": str(game.mode),
                             "numbers": game.numbers,
@@ -2066,7 +2072,8 @@ async def update_sensors_for_account(account: AccountData, force: bool = False):
                                 nums_str = ", ".join(map(str, g.numbers))
                                 ri, rc = _ltwn_result_to_icon_color(ltwn)
                                 await publish_sensor_for_account(account, f"lotto45_prev_game_{i}", nums_str, {
-                                    "slot": g.slot, "슬롯": g.slot, "mode": str(g.mode), "선택": str(g.mode),
+                                    # 포크 수정(451063d): 슬롯 문자는 집계 순번 기준(여러 건 구매 시 A 중복 방지)
+                                    "slot": chr(64 + i), "슬롯": chr(64 + i), "mode": str(g.mode), "선택": str(g.mode),
                                     "numbers": g.numbers, "round_no": rn, "result": ltwn,
                                     "friendly_name": f"로또 구매 게임 {i} (이전)", "icon": f"mdi:numeric-{i}-box-multiple",
                                 })

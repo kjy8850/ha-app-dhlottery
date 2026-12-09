@@ -39,6 +39,11 @@ def _rank_drawed_to_result(rank: int, drawed: bool) -> str:
     return "낙첨"
 
 
+# 이전 회차 조회 기간(일): 월요일에 산 회차가 다음 주 월요일에도 조회되도록 7일보다 넉넉히.
+# (포크 수정 54e9b2a, 2026-10-17 — 원본 2.18.5에는 없음)
+PREV_ROUND_LOOKBACK_DAYS = 14
+
+
 class DhLotto645Error(DhLotteryError):
     """DH Lotto 645 exception class."""
 
@@ -471,10 +476,11 @@ class DhLotto645:
             ) from ex
 
     async def async_get_buy_history_for_round(self, round_no: int) -> list[BuyHistoryData]:
-        """특정 회차 구매 내역 조회. game_dtl[].rank 사용."""
+        """특정 회차 구매 내역 조회. game_dtl[].rank 사용.
+        조회 기간 14일: 월요일에 산 회차는 다음 주 월요일이면 7일을 넘기 때문(포크 수정)."""
 
         try:
-            results = await self.client.async_get_buy_list("LO40")
+            results = await self.client.async_get_buy_list("LO40", days=PREV_ROUND_LOOKBACK_DAYS)
             items: List[DhLotto645.BuyHistoryData] = []
             for result in results:
                 if result.get("ltEpsd") != round_no:
@@ -500,14 +506,17 @@ class DhLotto645:
 
     async def async_get_prev_drawn_round_and_history(self) -> tuple[int, list[BuyHistoryData]]:
         """
-        이전 회차 = 추첨 완료된(ltWnResult != '미추첨') 건 중 가장 최근 회차.
+        이전 회차 = 가장 최근에 추첨된 공식 회차(async_get_latest_round_no) — 그 회차 구매 건만 고른다.
         결과는 lotto645TicketDetail game_dtl[].rank 사용.
+
+        포크 수정(54e9b2a, 2026-10-17; 원본 2.18.5는 아래 옛 방식):
+        예전에는 최근 7일 구매 내역 중 '추첨된 건의 최대 회차'를 골랐다.
+        - 월요일에 산 회차가 다음 주 월요일 17시를 넘기면 7일 밖으로 빠져 '구매 내역 없음'이 됐고,
+        - 기간만 늘리면 지난주를 안 샀을 때 지지난주 회차가 '이전 회차'로 잘못 표시된다.
+        그래서 회차를 공식 최신 회차로 고정하고 조회 기간을 14일로 넓힌다.
         """
-        results = await self.client.async_get_buy_list("LO40")
-        drawn_items = [r for r in results if r.get("ltWnResult") and r.get("ltWnResult") != "미추첨"]
-        if not drawn_items:
-            return 0, []
-        prev_round_no = max(r.get("ltEpsd", 0) for r in drawn_items)
+        prev_round_no = await self.async_get_latest_round_no()
+        results = await self.client.async_get_buy_list("LO40", days=PREV_ROUND_LOOKBACK_DAYS)
         items: List[DhLotto645.BuyHistoryData] = []
         for result in results:
             if result.get("ltEpsd") != prev_round_no:
@@ -525,4 +534,6 @@ class DhLotto645:
             )
             if sum(len(item.game_details) for item in items) >= 5:
                 break
+        if not items:
+            return 0, []  # 이전 회차를 안 샀다 → 원본과 같이 회차 0 / '구매 내역 없음'
         return prev_round_no, items
